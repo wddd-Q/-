@@ -1,0 +1,2916 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冒险岛 - 网页版</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e; display: flex; justify-content: center; align-items: center;
+    height: 100vh; font-family: 'Microsoft YaHei', sans-serif; overflow: hidden;
+  }
+  #game-container {
+    position: relative; width: 960px; height: 540px;
+    border: 3px solid #4a3728; border-radius: 8px; overflow: hidden;
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+  }
+  canvas { display: block; background: #87CEEB; }
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; pointer-events: none;
+    padding: 8px 12px; display: flex; align-items: center; gap: 10px;
+    color: white; font-size: 12px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.2) 70%, rgba(0,0,0,0) 100%);
+    padding-bottom: 20px;
+  }
+  .hud-bar { display: flex; align-items: center; gap: 5px; }
+  .hud-bar > span { font-weight: bold; font-size: 11px; text-shadow: 1px 1px 2px #000; min-width: 24px; }
+  .bar-bg {
+    width: 150px; height: 13px; background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; position: relative;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
+  }
+  .bar-fill { height: 100%; transition: width 0.25s ease-out; border-radius: 3px; position: relative; }
+  .bar-fill::after {
+    content: ''; position: absolute; top: 1px; left: 2px; right: 4px; height: 3px;
+    background: rgba(255,255,255,0.25); border-radius: 2px;
+  }
+  .hp-fill { background: linear-gradient(180deg, #ff5555 0%, #dd2222 40%, #aa0000 100%); box-shadow: 0 0 6px rgba(255,0,0,0.4); }
+  .mp-fill { background: linear-gradient(180deg, #5599ff 0%, #2266dd 40%, #0033aa 100%); box-shadow: 0 0 6px rgba(0,100,255,0.4); }
+  .exp-fill { background: linear-gradient(180deg, #ffdd44 0%, #ff9900 40%, #cc6600 100%); box-shadow: 0 0 6px rgba(255,150,0,0.4); }
+  .bar-text {
+    position: absolute; top: 0; left: 0; right: 0; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: bold; color: white; text-shadow: 1px 1px 1px #000;
+    z-index: 1;
+  }
+  #hud-level { font-size: 16px; font-weight: bold; color: #ffcc00; text-shadow: 0 0 8px rgba(255,200,0,0.5); min-width: 40px; }
+  #hud-name { font-size: 13px; font-weight: bold; color: #fff; text-shadow: 0 0 6px rgba(255,255,255,0.3); }
+  #hud-label-p1, #hud-label-p2 { font-size: 11px; font-weight: bold; padding: 1px 6px; border-radius: 3px; }
+  #hud-label-p1 { background: #cc4444; color: #fff; }
+  #hud-label-p2 { background: #4488cc; color: #fff; }
+  #hud-p2 {
+    position: absolute; top: 0; right: 0; pointer-events: none;
+    padding: 8px 12px; display: flex; align-items: center; gap: 10px;
+    color: white; font-size: 12px; text-align: right;
+    background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.2) 70%, rgba(0,0,0,0) 100%);
+    padding-bottom: 20px;
+  }
+  #hud-p2 .hud-bar { flex-direction: row-reverse; }
+  #hud-level2 { font-size: 16px; font-weight: bold; color: #88ccff; text-shadow: 0 0 8px rgba(100,180,255,0.5); min-width: 40px; }
+  #hud-name2 { font-size: 13px; font-weight: bold; color: #fff; text-shadow: 0 0 6px rgba(255,255,255,0.3); }
+  #menu-screen, #death-screen {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.7); color: white; z-index: 10;
+  }
+  #menu-screen h1 { font-size: 52px; color: #ffcc00; margin-bottom: 8px; text-shadow: 0 0 20px rgba(255,200,0,0.6), 2px 2px 4px #000; letter-spacing: 8px; }
+  #menu-screen .subtitle { font-size: 14px; color: #ccc; margin-bottom: 32px; letter-spacing: 4px; }
+  #menu-screen .btn, #death-screen .btn {
+    padding: 14px 48px; font-size: 20px; border: 2px solid #ffcc00;
+    background: linear-gradient(180deg, rgba(0,0,0,0.7), rgba(30,20,0,0.7));
+    color: #ffcc00; cursor: pointer;
+    border-radius: 6px; margin: 5px; pointer-events: all;
+    transition: all 0.25s; font-weight: bold; letter-spacing: 4px;
+    text-shadow: 0 0 10px rgba(255,200,0,0.4);
+  }
+  #menu-screen .btn:hover, #death-screen .btn:hover {
+    background: linear-gradient(180deg, rgba(50,30,0,0.8), rgba(80,50,0,0.8));
+    box-shadow: 0 0 25px rgba(255, 204, 0, 0.6);
+    transform: scale(1.05);
+  }
+  #menu-screen .btn:active, #death-screen .btn:active { transform: scale(0.96); }
+  #menu-screen .keys {
+    margin-top: 12px; font-size: 12px; color: #ccc; line-height: 1.8; text-align: center;
+  }
+  .keys span { color: #ffcc00; font-weight: bold; }
+  .keys-title { color: #aaa; font-size: 11px; margin-bottom: 2px; }
+  #keys-2p span { color: #88ccff; }
+  #death-screen h2 { font-size: 36px; color: #ff4444; margin-bottom: 15px; }
+  #death-screen .stats { font-size: 16px; color: #ccc; margin-bottom: 20px; line-height: 1.8; display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+  #death-p1 { color: #ff8888; }
+  #death-p2 { color: #88aaff; }
+  #dmg-nums {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 5;
+  }
+  .dmg-num {
+    position: absolute; color: #ff4444; font-size: 20px; font-weight: bold;
+    text-shadow: 1px 1px 2px #000; animation: dmgPop 1s ease-out forwards;
+    pointer-events: none;
+  }
+  .dmg-crit { color: #ff8800; font-size: 26px; }
+  .dmg-heal { color: #44ff44; }
+  @keyframes dmgPop {
+    0% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-50px); }
+  }
+  #shop-screen {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.8); color: white; z-index: 15;
+  }
+  #shop-screen h2 { font-size: 32px; color: #ffcc00; margin-bottom: 5px; text-shadow: 0 0 15px rgba(255,200,0,0.5); }
+  #shop-screen .shop-gold { font-size: 16px; color: #ffd700; margin-bottom: 15px; }
+  .shop-items { display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; max-width: 850px; }
+  .shop-item {
+    width: 170px; padding: 15px 10px; border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 8px; background: rgba(20,20,40,0.8); text-align: center;
+    transition: all 0.25s;
+  }
+  .shop-item:hover { border-color: #ffcc00; box-shadow: 0 0 15px rgba(255,200,0,0.3); transform: translateY(-2px); }
+  .shop-item .item-icon { font-size: 36px; margin-bottom: 5px; }
+  .shop-item .item-name { font-size: 15px; font-weight: bold; color: #ffcc00; margin-bottom: 3px; }
+  .shop-item .item-desc { font-size: 11px; color: #aaa; margin-bottom: 5px; min-height: 30px; }
+  .shop-item .item-stat { font-size: 11px; color: #66ff66; margin-bottom: 5px; }
+  .shop-item .item-price { font-size: 13px; color: #ffd700; margin-bottom: 8px; }
+  .shop-item button {
+    padding: 5px 14px; font-size: 13px; border: 1px solid #ffcc00;
+    background: rgba(0,0,0,0.5); color: #ffcc00; cursor: pointer; border-radius: 4px;
+    transition: all 0.2s; pointer-events: all;
+  }
+  .shop-item button:hover { background: rgba(255,204,0,0.2); }
+  .shop-item button:disabled { border-color: #555; color: #555; cursor: not-allowed; background: rgba(0,0,0,0.3); }
+  .shop-item.owned { border-color: #44aa44; }
+  .shop-item.owned::after { content: '已装备'; position: absolute; top: 5px; right: 8px; color: #44ff44; font-size: 10px; font-weight: bold; }
+  #shop-close-btn {
+    margin-top: 15px; padding: 8px 30px; font-size: 16px; border: 1px solid #aaa;
+    background: rgba(0,0,0,0.6); color: #aaa; cursor: pointer; border-radius: 5px; pointer-events: all;
+  }
+  #shop-close-btn:hover { border-color: #fff; color: #fff; }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <span id="hud-label-p1">P1</span>
+    <span id="hud-name">冒险家</span>
+    <span id="hud-level">Lv.1</span>
+    <div class="hud-bar"><span>HP</span>
+      <div class="bar-bg"><div class="bar-fill hp-fill" id="hp-fill" style="width:100%"></div><div class="bar-text" id="hp-text">100/100</div></div>
+    </div>
+    <div class="hud-bar"><span>MP</span>
+      <div class="bar-bg"><div class="bar-fill mp-fill" id="mp-fill" style="width:100%"></div><div class="bar-text" id="mp-text">50/50</div></div>
+    </div>
+    <div class="hud-bar"><span>EXP</span>
+      <div class="bar-bg"><div class="bar-fill exp-fill" id="exp-fill" style="width:0%"></div><div class="bar-text" id="exp-text">0/100</div></div>
+    </div>
+    <span style="margin-left:auto;display:flex;gap:10px;">
+      <span>击杀: <b id="kills">0</b></span>
+      <span>金币: <b id="gold">0</b></span>
+    </span>
+  </div>
+  <div id="hud-p2" style="display:none;">
+    <span id="hud-label-p2">P2</span>
+    <span id="hud-name2">冒险家</span>
+    <span id="hud-level2">Lv.1</span>
+    <div class="hud-bar"><span>HP</span>
+      <div class="bar-bg"><div class="bar-fill hp-fill" id="hp-fill2" style="width:100%"></div><div class="bar-text" id="hp-text2">100/100</div></div>
+    </div>
+    <div class="hud-bar"><span>MP</span>
+      <div class="bar-bg"><div class="bar-fill mp-fill" id="mp-fill2" style="width:100%"></div><div class="bar-text" id="mp-text2">50/50</div></div>
+    </div>
+    <div class="hud-bar"><span>EXP</span>
+      <div class="bar-bg"><div class="bar-fill exp-fill" id="exp-fill2" style="width:0%"></div><div class="bar-text" id="exp-text2">0/100</div></div>
+    </div>
+    <span style="margin-left:auto;display:flex;gap:10px;">
+      <span>击杀: <b id="kills2">0</b></span>
+      <span>金币: <b id="gold2">0</b></span>
+    </span>
+  </div>
+  <div id="dmg-nums"></div>
+  <div id="menu-screen">
+    <h1>🏰 冒险岛</h1>
+    <div class="subtitle">MapleStory Mini - 网页版</div>
+    <button class="btn" onclick="startGame(1)">单人冒险</button>
+    <button class="btn" onclick="startGame(2)" style="border-color:#44aaff;color:#44aaff;">双人冒险</button>
+    <div class="keys" id="keys-1p">
+      <div class="keys-title">—— 玩家1 ——</div>
+      <span>← →</span> 移动 &nbsp; <span>↑ / 空格</span> 跳跃<br>
+      <span>Z J</span> 普通攻击 &nbsp; <span>X K</span> 技能攻击<br>
+      <span>C</span> 拾取掉落物 &nbsp; <span>B</span> 武器商店
+    </div>
+    <div class="keys" id="keys-2p" style="display:none">
+      <div class="keys-title">—— 玩家2 ——</div>
+      <span>A D</span> 移动 &nbsp; <span>W</span> 跳跃（空中二段跳）<br>
+      <span>1</span> 普通攻击 &nbsp; <span>2</span> 技能攻击<br>
+      <span>3</span> 拾取掉落物 &nbsp; <span>N</span> 武器商店
+    </div>
+  </div>
+  <div id="shop-screen">
+    <h2>🏪 武器商店</h2>
+    <div class="shop-gold">💰 可用金币: <b id="shop-gold-display">0</b></div>
+    <div class="shop-items" id="shop-items"></div>
+    <button id="shop-close-btn" onclick="toggleShop()">关闭商店 (B键)</button>
+  </div>
+  <div id="death-screen" style="display:none">
+    <h2>你倒下了...</h2>
+    <div class="stats" id="death-stats">
+      <span id="death-p1"></span>
+      <span id="death-p2"></span>
+    </div>
+    <button class="btn" onclick="restartGame()">重新冒险</button>
+    <button class="btn" onclick="backToMenu()" style="border-color:#aaa;color:#aaa;font-size:16px;padding:8px 30px;">返回菜单</button>
+  </div>
+</div>
+
+<script>
+// ==================== 常量配置 ====================
+const CANVAS_W = 960, CANVAS_H = 540;
+const WORLD_W = 3200, WORLD_H = 600;
+const GRAVITY = 0.6;
+const GROUND_Y = 520;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = CANVAS_W;
+canvas.height = CANVAS_H;
+
+// ==================== 武器商店 ====================
+const WEAPONS = [
+  { id: 'iron-sword',   name: '铁剑',     icon: '🗡️', desc: '初始武器',              atk: 0,  skillDmg: 0,  price: 0,    color: '#aaa' },
+  { id: 'steel-sword',  name: '钢剑',     icon: '⚔️', desc: '锋利钢剑，攻击力+10',   atk: 10, skillDmg: 8,  price: 150,  color: '#ccd' },
+  { id: 'flame-sword',  name: '火焰剑',   icon: '🔥', desc: '燃烧之刃，攻击力+18',   atk: 18, skillDmg: 16, price: 400,  color: '#f84' },
+  { id: 'ice-sword',    name: '寒冰剑',   icon: '❄️', desc: '冰霜之刃，攻击力+28',   atk: 28, skillDmg: 26, price: 800,  color: '#8cf' },
+  { id: 'legend-sword', name: '传说之剑', icon: '✨', desc: '传说神器 攻击力+45 暴击率+10%', atk: 45, skillDmg: 40, price: 1500, color: '#ff0' },
+];
+
+function getWeapon(id) { return WEAPONS.find(w => w.id === id) || WEAPONS[0]; }
+
+// ==================== 输入系统 ====================
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key] = true; keys[e.code] = true; e.preventDefault(); });
+window.addEventListener('keyup', e => { keys[e.key] = false; keys[e.code] = false; e.preventDefault(); });
+
+// ==================== 伤害数字 ====================
+function showDamage(worldX, worldY, num, crit) {
+  const el = document.createElement('div');
+  el.className = 'dmg-num' + (crit ? ' dmg-crit' : '');
+  el.textContent = crit ? num + '!' : num;
+  el.style.left = (worldX - game.camX) + 'px';
+  el.style.top = (worldY - game.camY) + 'px';
+  document.getElementById('dmg-nums').appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
+// ==================== 关卡数据 ====================
+const LEVEL_CONFIG = [
+  {
+    id: 1, name: '翠绿森林', worldW: 1100,
+    skyTop: '#3a7bd5', skyMid: '#63a4e3', skyLow: '#a3d5f0', skyHorizon: '#d4ecc8', skyBottom: '#c0d8a0',
+    sunColor: '#fffef0',
+    mtnLayers: [
+      { colors: ['#7b9eb3','#8dafc0','#6b8ea3'], speed: 0.06, baseY: 340, height: 90, alpha: 0.5 },
+      { colors: ['#5d8a5d','#6d9a6d','#4d7a4d'], speed: 0.18, baseY: 380, height: 120, alpha: 0.75 },
+      { colors: ['#3d6a3d','#4d7a3d','#3a5a3a'], speed: 0.35, baseY: 430, height: 150, alpha: 0.95 },
+    ],
+    hasTrees: true,
+    platforms: [
+      { x: 0, y: GROUND_Y, w: 1100, h: 80 },
+      { x: 150, y: 410, w: 180, h: 15 }, { x: 400, y: 350, w: 200, h: 15 },
+      { x: 650, y: 380, w: 160, h: 15 }, { x: 850, y: 320, w: 180, h: 15 },
+      { x: 80, y: 300, w: 130, h: 15 }, { x: 280, y: 250, w: 150, h: 15 },
+    ],
+    monsters: [
+      { type: 'green-mushroom', x: 250, y: GROUND_Y-30, patrolMin: 150, patrolMax: 400 },
+      { type: 'green-mushroom', x: 500, y: GROUND_Y-30, patrolMin: 380, patrolMax: 600 },
+      { type: 'blue-snail', x: 350, y: 410-28, patrolMin: 200, patrolMax: 500 },
+      { type: 'green-mushroom', x: 700, y: GROUND_Y-30, patrolMin: 600, patrolMax: 800 },
+      { type: 'blue-snail', x: 860, y: 320-28, patrolMin: 800, patrolMax: 980 },
+    ],
+    bossType: 'forest-guardian', bossX: 1000,
+  },
+  {
+    id: 2, name: '幽冥洞窟', worldW: 1100,
+    skyTop: '#1a1028', skyMid: '#2a1840', skyLow: '#3a2050', skyHorizon: '#4a3060', skyBottom: '#2a2040',
+    sunColor: '#aaccff',
+    mtnLayers: [
+      { colors: ['#3a3050','#4a4060','#3a3050'], speed: 0.06, baseY: 340, height: 100, alpha: 0.6 },
+      { colors: ['#2a2040','#3a3050','#2a2040'], speed: 0.18, baseY: 390, height: 130, alpha: 0.8 },
+      { colors: ['#1a1030','#2a2040','#1a1030'], speed: 0.35, baseY: 440, height: 160, alpha: 1 },
+    ],
+    hasTrees: false,
+    platforms: [
+      { x: 0, y: GROUND_Y, w: 1100, h: 80 },
+      { x: 100, y: 430, w: 150, h: 15 }, { x: 300, y: 370, w: 220, h: 15 },
+      { x: 600, y: 400, w: 140, h: 15 }, { x: 780, y: 340, w: 180, h: 15 },
+      { x: 50, y: 340, w: 130, h: 15 }, { x: 450, y: 280, w: 150, h: 15 },
+      { x: 900, y: 280, w: 140, h: 15 },
+    ],
+    monsters: [
+      { type: 'dark-bat', x: 200, y: 300, patrolMin: 100, patrolMax: 350 },
+      { type: 'dark-bat', x: 400, y: 280-28, patrolMin: 350, patrolMax: 550 },
+      { type: 'skeleton', x: 500, y: GROUND_Y-40, patrolMin: 400, patrolMax: 650 },
+      { type: 'skeleton', x: 700, y: GROUND_Y-40, patrolMin: 600, patrolMax: 850 },
+      { type: 'dark-bat', x: 850, y: 280-28, patrolMin: 750, patrolMax: 950 },
+    ],
+    bossType: 'stone-golem', bossX: 1000,
+  },
+  {
+    id: 3, name: '恶魔城堡', worldW: 1100,
+    skyTop: '#0a0000', skyMid: '#1a0000', skyLow: '#2a0808', skyHorizon: '#3a1010', skyBottom: '#2a1010',
+    sunColor: '#ff4422',
+    mtnLayers: [
+      { colors: ['#3a1010','#4a1818','#3a1010'], speed: 0.06, baseY: 340, height: 100, alpha: 0.7 },
+      { colors: ['#2a0808','#3a1010','#2a0808'], speed: 0.18, baseY: 390, height: 140, alpha: 0.85 },
+      { colors: ['#1a0000','#2a0808','#1a0000'], speed: 0.35, baseY: 440, height: 170, alpha: 1 },
+    ],
+    hasTrees: false,
+    platforms: [
+      { x: 0, y: GROUND_Y, w: 1100, h: 80 },
+      { x: 200, y: 420, w: 160, h: 15 }, { x: 450, y: 360, w: 200, h: 15 },
+      { x: 700, y: 380, w: 170, h: 15 }, { x: 900, y: 310, w: 150, h: 15 },
+      { x: 100, y: 330, w: 140, h: 15 }, { x: 550, y: 270, w: 160, h: 15 },
+    ],
+    monsters: [
+      { type: 'fire-demon', x: 250, y: GROUND_Y-38, patrolMin: 100, patrolMax: 400 },
+      { type: 'fire-demon', x: 500, y: 360-38, patrolMin: 400, patrolMax: 650 },
+      { type: 'dark-knight', x: 600, y: GROUND_Y-48, patrolMin: 500, patrolMax: 750 },
+      { type: 'fire-demon', x: 750, y: GROUND_Y-38, patrolMin: 650, patrolMax: 900 },
+      { type: 'dark-knight', x: 880, y: 310-48, patrolMin: 800, patrolMax: 980 },
+    ],
+    bossType: 'demon-lord', bossX: 1000,
+  },
+];
+// 当前活跃的关卡数据引用
+let currentLevel = LEVEL_CONFIG[0];
+let platforms = currentLevel.platforms;
+
+// ==================== 粒子系统 ====================
+const particles = [];
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y, color,
+      vx: (Math.random() - 0.5) * 6,
+      vy: (Math.random() - 0.5) * 6 - 3,
+      life: 30 + Math.random() * 20,
+      maxLife: 30 + Math.random() * 20,
+      size: 2 + Math.random() * 4
+    });
+  }
+}
+
+// ==================== 玩家类 ====================
+class Player {
+  constructor(index = 1) {
+    this.playerIndex = index;
+    this.x = index === 1 ? 200 : 260;
+    this.y = GROUND_Y - 48;
+    this.w = 32; this.h = 48;
+    this.vx = 0; this.vy = 0;
+    this.speed = 3.5;
+    this.jumpPower = -10;
+    this.jumpsLeft = 2;
+    this.maxJumps = 2;
+    this.onGround = false;
+    this.facing = 1; // 1=right, -1=left
+
+    // 属性
+    this.level = 1;
+    this.maxHP = 100; this.hp = 100;
+    this.maxMP = 50; this.mp = 50;
+    this.exp = 0; this.expToLevel = 100;
+    this.atk = 15;
+    this.mpRegen = 0.05; // 每帧回蓝
+
+    // 状态
+    this.weapon = 'iron-sword';
+    this.state = 'idle'; // idle, walk, jump, attack, skill, hit
+    this.animTimer = 0;
+    this.animFrame = 0;
+    this.attackTimer = 0;
+    this.attackDuration = 15;
+    this.skillTimer = 0;
+    this.skillDuration = 25;
+    this.skillCost = 15;
+    this.skillDmg = 35;
+    this.hitTimer = 0;
+    this.hitDuration = 20;
+    this.invincible = 0;
+    this.projectiles = [];
+    this.kills = 0;
+    this.gold = 0;
+    this._jumpKeyPrev = false;
+  }
+
+  update(platforms) {
+    // 计时器
+    if (this.attackTimer > 0) this.attackTimer--;
+    if (this.skillTimer > 0) this.skillTimer--;
+    if (this.hitTimer > 0) this.hitTimer--;
+    if (this.invincible > 0) this.invincible--;
+
+    // 移动 (玩家1: 方向键, 玩家2: A/D)
+    const idx = this.playerIndex;
+    const moveLeft = idx === 1 ? keys['ArrowLeft'] : keys['KeyA'];
+    const moveRight = idx === 1 ? keys['ArrowRight'] : keys['KeyD'];
+    const jump = idx === 1 ? (keys['ArrowUp'] || keys['Space']) : keys['KeyW'];
+    const attack = idx === 1 ? (keys['KeyZ'] || keys['KeyJ']) : keys['Digit1'];
+    const skill = idx === 1 ? (keys['KeyX'] || keys['KeyK']) : keys['Digit2'];
+    const pickup = idx === 1 ? keys['KeyC'] : keys['Digit3'];
+
+    if (this.hitTimer > 0) {
+      // 受击僵直
+      this.vx *= 0.8;
+    } else {
+      if (moveLeft) { this.vx = -this.speed; this.facing = -1; }
+      else if (moveRight) { this.vx = this.speed; this.facing = 1; }
+      else { this.vx *= 0.6; if (Math.abs(this.vx) < 0.1) this.vx = 0; }
+
+      // 攻击
+      if (attack && this.attackTimer <= 0 && this.skillTimer <= 0) {
+        this.attackTimer = this.attackDuration;
+        this.state = 'attack';
+      }
+      // 技能
+      if (skill && this.skillTimer <= 0 && this.attackTimer <= 0 && this.mp >= this.skillCost) {
+        this.skillTimer = this.skillDuration;
+        this.mp -= this.skillCost;
+        this.state = 'skill';
+        // 发射剑气
+        this.projectiles.push({
+          x: this.x + this.facing * 30, y: this.y + this.h / 2 - 8,
+          vx: this.facing * 8, vy: 0,
+          w: 40, h: 16,
+          life: 40
+        });
+      }
+
+      // 跳跃
+      const jumpPressed = jump && !this._jumpKeyPrev;
+      if (jumpPressed && this.jumpsLeft > 0) {
+        this.vy = this.jumpPower;
+        this.jumpsLeft--;
+        this.onGround = false;
+      }
+      this._jumpKeyPrev = jump;
+    }
+
+    // 重力
+    this.vy += GRAVITY;
+    if (this.vy > 15) this.vy = 15;
+
+    // 水平移动 + 碰撞
+    this.x += this.vx;
+    this.resolveCollisionX(platforms);
+    if (this.x < 0) this.x = 0;
+    if (this.x + this.w > currentLevel.worldW) this.x = currentLevel.worldW - this.w;
+
+    // 垂直移动 + 碰撞
+    this.y += this.vy;
+    this.onGround = false;
+    this.resolveCollisionY(platforms);
+
+    // 摔死
+    if (this.y > WORLD_H + 100) { this.hp = 0; }
+
+    // 回蓝
+    if (this.mp < this.maxMP) this.mp = Math.min(this.maxMP, this.mp + this.mpRegen);
+
+    // 剑气更新
+    for (let p of this.projectiles) { p.x += p.vx; p.life--; }
+    this.projectiles = this.projectiles.filter(p => p.life > 0 && p.x > this.x - 600 && p.x < this.x + 600);
+
+    // 动画帧
+    this.animTimer++;
+    if (this.animTimer % 8 === 0) this.animFrame = (this.animFrame + 1) % 4;
+
+    // 状态判定
+    if (this.hitTimer > 0) this.state = 'hit';
+    else if (this.skillTimer > 0) this.state = 'skill';
+    else if (this.attackTimer > 0) this.state = 'attack';
+    else if (!this.onGround) this.state = 'jump';
+    else if (Math.abs(this.vx) > 0.3) this.state = 'walk';
+    else this.state = 'idle';
+  }
+
+  resolveCollisionX(platforms) {
+    for (let p of platforms) {
+      if (this.y + this.h > p.y + 5 && this.y < p.y + p.h) {
+        if (this.x + this.w > p.x && this.x < p.x + p.w) {
+          if (this.vx > 0) this.x = p.x - this.w;
+          else if (this.vx < 0) this.x = p.x + p.w;
+          this.vx = 0;
+        }
+      }
+    }
+  }
+
+  resolveCollisionY(platforms) {
+    for (let p of platforms) {
+      if (this.x + this.w > p.x + 3 && this.x < p.x + p.w - 3) {
+        if (this.y + this.h >= p.y && this.y + this.h - this.vy <= p.y + 5) {
+          this.y = p.y - this.h;
+          this.vy = 0;
+          this.onGround = true;
+          this.jumpsLeft = this.maxJumps;
+        } else if (this.y <= p.y + p.h && this.y - this.vy >= p.y + p.h - 5) {
+          this.y = p.y + p.h;
+          this.vy = 0;
+        }
+      }
+    }
+  }
+
+  takeDamage(dmg) {
+    if (this.invincible > 0) return;
+    this.hp -= dmg;
+    this.hitTimer = this.hitDuration;
+    this.invincible = 40;
+    this.vy = -4;
+    this.vx = -this.facing * 3;
+    showDamage(this.x + this.w / 2, this.y - 10, dmg, false);
+    if (this.hp <= 0) { this.hp = 0; this.state = 'dead'; }
+  }
+
+  addExp(amount) {
+    this.exp += amount;
+    while (this.exp >= this.expToLevel) {
+      this.exp -= this.expToLevel;
+      this.levelUp();
+    }
+  }
+
+  levelUp() {
+    this.level++;
+    this.maxHP += 25; this.hp = this.maxHP;
+    this.maxMP += 10; this.mp = this.maxMP;
+    this.atk += 5;
+    this.expToLevel = Math.floor(this.expToLevel * 1.3);
+    spawnParticles(this.x + this.w / 2, this.y + this.h / 2, '#ffcc00', 30);
+    updateHUD();
+  }
+
+  getWeaponBonus() { return getWeapon(this.weapon); }
+  getTotalAtk() { return this.atk + this.getWeaponBonus().atk; }
+  getTotalSkillDmg() { return this.skillDmg + this.getWeaponBonus().skillDmg; }
+  getCritBonus() { return this.weapon === 'legend-sword' ? 0.1 : 0; }
+
+  getAttackBox() {
+    const range = 55;
+    return {
+      x: this.x + (this.facing > 0 ? 0 : -range + this.w),
+      y: this.y - 10,
+      w: range,
+      h: this.h + 20
+    };
+  }
+
+  draw(ctx, camX, camY) {
+    const sx = this.x - camX, sy = this.y - camY;
+    if (sx < -60 || sx > CANVAS_W + 60) return;
+
+    if (this.invincible > 0 && Math.floor(this.invincible / 4) % 2 === 0) return;
+
+    ctx.save();
+    ctx.translate(sx + this.w / 2, sy + this.h);
+
+    // 影子椭圆
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, this.w / 2 - 2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const frame = this.animFrame;
+    const facing = this.facing;
+    const t = Date.now() * 0.003;
+
+    // 披风 (在身体后面)
+    ctx.fillStyle = '#2255aa';
+    ctx.beginPath();
+    const capeSway = Math.sin(t) * 3;
+    const capeBob = this.state === 'walk' ? Math.abs(Math.sin(frame * 1.2)) * 4 : (this.state === 'jump' ? 6 : 2);
+    ctx.moveTo(facing > 0 ? -4 : 4, 10);
+    ctx.quadraticCurveTo(
+      facing > 0 ? -16 + capeSway : 16 + capeSway, 18 + capeBob * 0.5,
+      facing > 0 ? -14 + capeSway : 14 + capeSway, 34 + capeBob
+    );
+    ctx.lineTo(facing > 0 ? -4 : 4, 34 + capeBob);
+    ctx.quadraticCurveTo(
+      facing > 0 ? -8 + capeSway : 8 + capeSway, 22,
+      facing > 0 ? -4 : 4, 10
+    );
+    ctx.fill();
+    // 披风内层
+    ctx.fillStyle = '#3366bb';
+    ctx.beginPath();
+    ctx.moveTo(facing > 0 ? -4 : 4, 12);
+    ctx.quadraticCurveTo(
+      facing > 0 ? -12 + capeSway * 0.7 : 12 + capeSway * 0.7, 20,
+      facing > 0 ? -10 + capeSway * 0.7 : 10 + capeSway * 0.7, 30 + capeBob
+    );
+    ctx.lineTo(facing > 0 ? -4 : 4, 30 + capeBob);
+    ctx.quadraticCurveTo(
+      facing > 0 ? -6 + capeSway * 0.5 : 6 + capeSway * 0.5, 22,
+      facing > 0 ? -4 : 4, 12
+    );
+    ctx.fill();
+
+    // 腿
+    ctx.fillStyle = '#4a3020';
+    const walkCycle = [0, -2.5, 0, 2.5];
+    const legOff = (this.state === 'walk') ? walkCycle[frame] * facing : 0;
+    if (this.state === 'jump') {
+      ctx.fillRect(-6, 27, 7, 11);
+      ctx.fillRect(2, 30, 7, 9);
+    } else {
+      ctx.fillRect(-7 + legOff, 28, 7, 14);
+      ctx.fillRect(3 - legOff, 28, 7, 14);
+    }
+
+    // 靴子
+    ctx.fillStyle = '#2a2018';
+    if (this.state === 'walk') {
+      ctx.fillRect(-8 + legOff, 38, 9, 5);
+      ctx.fillRect(2 - legOff, 38, 9, 5);
+    } else if (this.state === 'jump') {
+      ctx.fillRect(-7, 36, 9, 5);
+      ctx.fillRect(1, 38, 9, 5);
+    } else {
+      ctx.fillRect(-8, 38, 9, 5);
+      ctx.fillRect(4, 38, 9, 5);
+    }
+    // 鞋底
+    ctx.fillStyle = '#1a1008';
+    if (this.state === 'walk') {
+      ctx.fillRect(-8 + legOff, 41, 9, 2);
+      ctx.fillRect(2 - legOff, 41, 9, 2);
+    } else if (this.state === 'jump') {
+      ctx.fillRect(-7, 39, 9, 2);
+      ctx.fillRect(1, 41, 9, 2);
+    } else {
+      ctx.fillRect(-8, 41, 9, 2);
+      ctx.fillRect(4, 41, 9, 2);
+    }
+
+    // 身体 (冒险家铠甲)
+    const bodyGrad = ctx.createLinearGradient(0, 10, 0, 30);
+    bodyGrad.addColorStop(0, '#5599dd');
+    bodyGrad.addColorStop(0.5, '#4488cc');
+    bodyGrad.addColorStop(1, '#3377bb');
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(-10, 10, 20, 20);
+    // 铠甲纹理
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.fillRect(-6, 12, 6, 8);
+    ctx.fillRect(2, 12, 6, 8);
+    // 铠甲边框
+    ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-10, 10, 20, 20);
+
+    // 腰带
+    ctx.fillStyle = '#6b3a1f';
+    ctx.fillRect(-11, 26, 22, 4);
+    // 腰带扣
+    ctx.fillStyle = '#daa520';
+    ctx.fillRect(-2, 25, 5, 6);
+    ctx.fillStyle = '#ffd700';
+    ctx.fillRect(-1, 26, 3, 4);
+
+    // 手臂 + 剑
+    const swordLen = 18, swordWid = 4;
+    ctx.fillStyle = '#ffccaa';
+    if (this.state === 'attack') {
+      // 攻击: 手臂前伸持剑
+      const armX = facing > 0 ? 10 : -24;
+      ctx.fillRect(armX, 14, 14, 5);
+      ctx.fillRect(armX + 3, 16, 8, 4);
+      // 剑
+      ctx.fillStyle = '#ddd';
+      ctx.fillRect(facing > 0 ? 22 : -28, 8, swordLen * facing, swordWid);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(facing > 0 ? 24 : -30, 9, (swordLen - 4) * facing, 2);
+      // 剑柄
+      ctx.fillStyle = '#8B4513';
+      ctx.fillRect(facing > 0 ? 18 : -22, 7, 5, 6);
+      // 护手
+      ctx.fillStyle = '#daa520';
+      ctx.fillRect(facing > 0 ? 17 : -18, 6, 3, 8);
+      // 另一只手
+      ctx.fillStyle = '#ffccaa';
+      ctx.fillRect(facing < 0 ? -10 : -2, 12, 7, 5);
+    } else if (this.state === 'skill') {
+      ctx.fillRect(facing > 0 ? 12 : -20, 12, 14, 5);
+      ctx.fillRect(facing > 0 ? 10 : -18, 14, 10, 4);
+      ctx.fillStyle = '#ddd';
+      ctx.fillRect(facing > 0 ? 22 : -28, 9, swordLen * facing, swordWid);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(facing > 0 ? 24 : -30, 10, (swordLen - 4) * facing, 2);
+      ctx.fillStyle = '#8B4513';
+      ctx.fillRect(facing > 0 ? 18 : -22, 8, 5, 6);
+      ctx.fillStyle = '#daa520';
+      ctx.fillRect(facing > 0 ? 17 : -18, 7, 3, 8);
+      ctx.fillStyle = '#ffccaa';
+      ctx.fillRect(facing < 0 ? -10 : -2, 12, 7, 5);
+      // 技能发光
+      ctx.fillStyle = 'rgba(100,180,255,0.4)';
+      ctx.beginPath();
+      ctx.arc(facing * 26, 11, 12, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffccaa';
+      ctx.fillRect(facing > 0 ? 8 : -14, 19, 8, 5);
+      ctx.fillRect(facing < 0 ? -10 : -2, 17, 8, 5);
+      // 剑在身侧
+      ctx.fillStyle = '#ddd';
+      ctx.fillRect(facing > 0 ? 6 : -16, 30, 5, 14);
+      ctx.fillStyle = '#8B4513';
+      ctx.fillRect(facing > 0 ? 5 : -15, 30, 7, 3);
+      ctx.fillStyle = '#daa520';
+      ctx.fillRect(facing > 0 ? 4 : -14, 29, 9, 2);
+    }
+
+    // 头
+    ctx.fillStyle = '#ffccaa';
+    ctx.beginPath();
+    ctx.roundRect(-7, -6, 14, 14, 2);
+    ctx.fill();
+    // 耳朵
+    ctx.fillStyle = '#eebb99';
+    ctx.fillRect(facing > 0 ? -9 : 6, -2, 3, 5);
+
+    // 头发
+    ctx.fillStyle = '#4a3020';
+    ctx.fillRect(-8, -8, 16, 5);
+    ctx.fillRect(-8, -7, 8, 4);
+    ctx.fillRect(2, -7, 6, 3);
+
+    // 眼睛
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(facing > 0 ? 1 : -2, -3, 5, 5);
+    ctx.fillRect(facing > 0 ? -5 : -8, -3, 5, 5);
+    ctx.fillStyle = '#111';
+    if (this.state === 'hit') {
+      ctx.fillRect(facing > 0 ? 3 : 0, -1, 2, 3);
+      ctx.fillRect(facing > 0 ? -3 : -6, -1, 2, 3);
+    } else {
+      ctx.fillRect(facing > 0 ? 3 : 0, -2, 2, 3);
+      ctx.fillRect(facing > 0 ? -3 : -6, -2, 2, 3);
+    }
+
+    // 嘴
+    if (this.state === 'hit') {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(-3, 4, 7, 2);
+    } else {
+      ctx.fillStyle = '#ddaa88';
+      ctx.fillRect(-2, 3, 5, 1.5);
+    }
+
+    // 帽子 (冒险岛经典红帽)
+    ctx.fillStyle = '#dd3333';
+    ctx.beginPath();
+    ctx.roundRect(-9, -13, 18, 8, 3);
+    ctx.fill();
+    // 帽顶
+    ctx.fillStyle = '#cc2222';
+    ctx.beginPath();
+    ctx.moveTo(-3, -17);
+    ctx.lineTo(3, -17);
+    ctx.lineTo(1, -13);
+    ctx.lineTo(-1, -13);
+    ctx.fill();
+    // 帽顶球
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(0, -18, 3, 0, Math.PI * 2);
+    ctx.fill();
+    // 帽檐
+    ctx.fillStyle = '#aa1111';
+    ctx.fillRect(facing > 0 ? -11 : -10, -7, 21, 3);
+    ctx.fillStyle = '#881111';
+    ctx.fillRect(facing > 0 ? -10 : -9, -5, 19, 2);
+
+    ctx.restore();
+
+    // 攻击特效 - 斩击弧光
+    if (this.attackTimer > 5) {
+      const alpha = (this.attackTimer - 5) / 10;
+      const box = this.getAttackBox();
+      const bx = box.x - camX, by = box.y - camY;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // 多层斩击弧线
+      for (let i = 0; i < 3; i++) {
+        const arcOffset = i * 6;
+        ctx.strokeStyle = i === 0 ? 'rgba(255,255,255,0.9)' : i === 1 ? 'rgba(255,220,100,0.6)' : 'rgba(255,180,50,0.3)';
+        ctx.lineWidth = 4 - i;
+        ctx.beginPath();
+        ctx.arc(bx + box.w / 2, by + box.h / 2, box.w / 2 - arcOffset + 5,
+          -Math.PI / 2 * facing + 0.3 * facing, Math.PI / 2 * facing - 0.3 * facing);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 剑气
+    for (let p of this.projectiles) {
+      const px = p.x - camX, py = p.y - camY;
+      ctx.save();
+      // 外发光
+      ctx.shadowColor = '#88ccff';
+      ctx.shadowBlur = 15;
+      // 主体
+      const beamGrad = ctx.createLinearGradient(px, 0, px + p.w, 0);
+      beamGrad.addColorStop(0, 'rgba(150,210,255,0.6)');
+      beamGrad.addColorStop(0.5, 'rgba(200,235,255,0.9)');
+      beamGrad.addColorStop(1, 'rgba(150,210,255,0.6)');
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(px, py, p.w, p.h);
+      // 核心
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.fillRect(px + 4, py + 4, p.w - 8, p.h - 8);
+      // 拖尾粒子
+      ctx.fillStyle = 'rgba(150,210,255,0.3)';
+      for (let t = 1; t <= 4; t++) {
+        ctx.fillRect(px - t * 8, py + 3, 8, p.h - 6);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+// ==================== 怪物类 ====================
+class Monster {
+  constructor(type, x, y, patrolMin, patrolMax) {
+    this.type = type;
+    this.x = x; this.y = y;
+    this.patrolMin = patrolMin;
+    this.patrolMax = patrolMax;
+    this.vx = 0; this.vy = 0;
+    this.facing = -1;
+    this.onGround = false;
+    this.hitTimer = 0;
+    this.animFrame = 0;
+    this.animTimer = 0;
+    this.attackCooldown = 0;
+
+    const configs = {
+      'green-mushroom': { w: 30, h: 34, hp: 40, maxHP: 40, atk: 8, speed: 1.2, exp: 30, gold: 10, color: '#44aa44' },
+      'blue-snail':      { w: 28, h: 28, hp: 25, maxHP: 25, atk: 12, speed: 0.6, exp: 25, gold: 8, color: '#4488cc', ranged: true, bulletSpeed: 3 },
+	      'dark-bat':        { w: 36, h: 32, hp: 55, maxHP: 55, atk: 14, speed: 2.0, exp: 45, gold: 18, color: '#6644aa' },
+	      'skeleton':        { w: 34, h: 44, hp: 70, maxHP: 70, atk: 18, speed: 1.0, exp: 50, gold: 22, color: '#ddd8c8' },
+	      'fire-demon':      { w: 36, h: 42, hp: 80, maxHP: 80, atk: 22, speed: 1.6, exp: 60, gold: 28, color: '#ee4422', fireAura: true },
+	      'dark-knight':     { w: 38, h: 50, hp: 100, maxHP: 100, atk: 25, speed: 1.1, exp: 75, gold: 35, color: '#2a2a3a' },
+	      'forest-guardian': { w: 60, h: 70, hp: 400, maxHP: 400, atk: 28, speed: 1.2, exp: 300, gold: 120, color: '#338833', boss: true, bossName: '森林守护者' },
+	      'stone-golem':     { w: 64, h: 72, hp: 600, maxHP: 600, atk: 35, speed: 0.9, exp: 500, gold: 200, color: '#888877', boss: true, bossName: '巨石魔像' },
+	      'demon-lord':      { w: 72, h: 80, hp: 900, maxHP: 900, atk: 45, speed: 1.5, exp: 800, gold: 350, color: '#cc2222', boss: true, bossName: '恶魔领主', fireAura: true },
+      'boss':            { w: 50, h: 60, hp: 200, maxHP: 200, atk: 20, speed: 1.5, exp: 150, gold: 50, color: '#cc4444', boss: true },
+    };
+    Object.assign(this, configs[type] || configs['green-mushroom']);
+    this.hp = this.maxHP;
+    this.bullets = [];
+    this.shootTimer = 0;
+    // Boss 专用攻击计时器
+    this.specialTimer1 = 0;  // 主特殊攻击 CD
+    this.specialTimer2 = 0;  // 副特殊攻击 CD
+    this.summonTimer = 0;     // 召唤 CD
+  }
+
+  update(players, platforms) {
+    if (this.hitTimer > 0) this.hitTimer--;
+    if (this.attackCooldown > 0) this.attackCooldown--;
+    if (this.shootTimer > 0) this.shootTimer--;
+    this.animTimer++;
+
+    // 找到最近的存活玩家
+    const alive = Array.isArray(players) ? players.filter(p => p.state !== 'dead') : [players];
+    if (alive.length === 0) return;
+    let nearest = alive[0], nearestDist = Infinity;
+    for (let p of alive) {
+      const d = Math.hypot(p.x - this.x, p.y - this.y);
+      if (d < nearestDist) { nearestDist = d; nearest = p; }
+    }
+    const player = nearest;
+    const dx = player.x - this.x;
+    const dy = player.y - this.y;
+    const dist = nearestDist;
+    const chaseRange = this.boss ? 500 : 250;
+
+    // AI
+    if (this.hitTimer <= 0) {
+      if (dist < chaseRange) {
+        // 追踪玩家
+        this.facing = dx > 0 ? 1 : -1;
+        this.vx = this.facing * this.speed * 1.5;
+      } else {
+        // 巡逻
+        this.vx = this.facing * this.speed;
+        if (this.x <= this.patrolMin) this.facing = 1;
+        if (this.x >= this.patrolMax) this.facing = -1;
+      }
+    }
+
+    // 远程攻击 (普通小怪)
+    if (this.ranged && !this.boss && dist < 350 && this.shootTimer <= 0) {
+      this.shootTimer = 60;
+      const bulletVx = dx > 0 ? this.bulletSpeed : -this.bulletSpeed;
+      this.bullets.push({ x: this.x + this.w / 2, y: this.y + this.h / 2, vx: bulletVx, vy: 0, w: 10, h: 8, type: 'normal' });
+    }
+
+    // Boss 专属攻击
+    if (this.boss && dist < 500) {
+      this.bossAttack(player, dist, dx, dy);
+    }
+
+    // 重力
+    this.vy += GRAVITY;
+    if (this.vy > 12) this.vy = 12;
+
+    this.x += this.vx;
+    this.resolveCollisionX(platforms);
+    this.y += this.vy;
+    this.onGround = false;
+    this.resolveCollisionY(platforms);
+
+    if (this.y > WORLD_H + 100) { this.hp = 0; }
+
+    // 动画
+    if (this.animTimer % 10 === 0) this.animFrame = (this.animFrame + 1) % 2;
+
+    // 子弹更新
+    for (let b of this.bullets) {
+      b.x += b.vx;
+      if (b.vy !== undefined) b.y += b.vy;
+      if (b.gravity) b.vy = (b.vy || 0) + 0.3; // 抛物线重力
+      if (b.life !== undefined) b.life--;
+    }
+    this.bullets = this.bullets.filter(b => {
+      if (b.life !== undefined && b.life <= 0) return false;
+      return b.x > -200 && b.x < currentLevel.worldW + 200 && b.y > -200 && b.y < WORLD_H + 200;
+    });
+
+    // 更新 Boss 攻击计时器
+    if (this.boss) {
+      if (this.specialTimer1 > 0) this.specialTimer1--;
+      if (this.specialTimer2 > 0) this.specialTimer2--;
+      if (this.summonTimer > 0) this.summonTimer--;
+    }
+  }
+
+  bossAttack(player, dist, dx, dy) {
+    const phase = (typeof game !== 'undefined' && game.bossPhase) || 1;
+    const phaseMult = phase === 2 ? 1.5 : 1;
+    const bx = this.x + this.w / 2;
+    const by = this.y + this.h / 2;
+
+    if (this.type === 'forest-guardian') {
+      // 攻击1: 藤蔓鞭击 (水平范围攻击，速度快)
+      if (this.specialTimer1 <= 0 && dist < 200) {
+        this.specialTimer1 = Math.floor(50 / phaseMult);
+        this.bullets.push({
+          x: bx + this.facing * 20, y: by - 10,
+          vx: this.facing * 7 * phaseMult, vy: 0,
+          w: 50, h: 10, type: 'vine-whip', life: 15, dmg: this.atk
+        });
+        // 鞭击特效粒子
+        if (typeof spawnParticles === 'function') {
+          spawnParticles(bx + this.facing * 20, by - 10, '#55aa33', 4);
+        }
+      }
+      // 攻击2: 毒孢子 (向上方扇形发射，抛物线)
+      if (this.specialTimer2 <= 0 && dist < 350) {
+        this.specialTimer2 = Math.floor(120 / phaseMult);
+        const sporeCount = phase === 2 ? 5 : 3;
+        for (let i = 0; i < sporeCount; i++) {
+          const angle = -Math.PI / 2 + (i - (sporeCount - 1) / 2) * 0.4;
+          const speed = 4 + Math.random() * 2;
+          this.bullets.push({
+            x: bx, y: by - 15,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            w: 10, h: 10, type: 'spore', gravity: true, life: 60, dmg: Math.floor(this.atk * 0.6)
+          });
+        }
+      }
+      // 攻击3: 召唤小蘑菇 (二阶段)
+      if (phase === 2 && this.summonTimer <= 0 && dist < 400) {
+        this.summonTimer = 280;
+        if (typeof game !== 'undefined' && game.spawnMinion) {
+          game.spawnMinion('green-mushroom', this.x - 40, this.y + 20);
+          game.spawnMinion('green-mushroom', this.x + this.w + 10, this.y + 20);
+        }
+      }
+    } else if (this.type === 'stone-golem') {
+      // 攻击1: 震地波 (向左右两侧扩散)
+      if (this.specialTimer1 <= 0 && dist < 250) {
+        this.specialTimer1 = Math.floor(70 / phaseMult);
+        for (let dir = -1; dir <= 1; dir += 2) {
+          this.bullets.push({
+            x: bx, y: this.y + this.h - 8,
+            vx: dir * 3, vy: 0,
+            w: 30, h: 14, type: 'shockwave', life: 40, dmg: this.atk,
+            maxW: 50
+          });
+        }
+        if (typeof spawnParticles === 'function') {
+          spawnParticles(bx, this.y + this.h - 4, '#888877', 10);
+        }
+      }
+      // 攻击2: 落石 (朝上方发射，抛物线砸玩家头顶)
+      if (this.specialTimer2 <= 0 && dist < 400) {
+        this.specialTimer2 = Math.floor(100 / phaseMult);
+        const rockCount = phase === 2 ? 3 : 1;
+        for (let i = 0; i < rockCount; i++) {
+          const targetX = player.x + (i - 1) * 60;
+          const tdx = targetX - bx;
+          const tdy = -150 - i * 30;
+          this.bullets.push({
+            x: bx + tdx * 0.3, y: by - 40,
+            vx: tdx * 0.02, vy: -8 - i * 2,
+            w: 16, h: 16, type: 'rock', gravity: true, life: 90, dmg: Math.floor(this.atk * 0.8)
+          });
+        }
+      }
+      // 攻击3: 冲刺撞击 (快速冲向玩家)
+      if (this.specialTimer1 <= 0 && this.summonTimer <= 0 && dist < 150 && dist > 30) {
+        this.summonTimer = 100;
+        this.vx = this.facing * this.speed * 4;
+        if (typeof spawnParticles === 'function') {
+          spawnParticles(bx, this.y + this.h, '#888', 8);
+        }
+      }
+    } else if (this.type === 'demon-lord') {
+      // 攻击1: 火焰吐息 (扇形弹幕)
+      if (this.specialTimer1 <= 0 && dist < 300) {
+        this.specialTimer1 = Math.floor(45 / phaseMult);
+        const fireCount = phase === 2 ? 7 : 5;
+        for (let i = 0; i < fireCount; i++) {
+          const angle = this.facing > 0 ? (-0.4 + i * 0.8 / (fireCount - 1)) : (Math.PI + 0.4 - i * 0.8 / (fireCount - 1));
+          this.bullets.push({
+            x: bx + this.facing * 25, y: by,
+            vx: Math.cos(angle) * 5, vy: Math.sin(angle) * 3,
+            w: 12, h: 12, type: 'fire-breath', life: 25, dmg: Math.floor(this.atk * 0.5)
+          });
+        }
+      }
+      // 攻击2: 暗影弹幕 (向上方扇形发射，追踪下坠)
+      if (this.specialTimer2 <= 0 && dist < 450) {
+        this.specialTimer2 = Math.floor(90 / phaseMult);
+        const darkCount = phase === 2 ? 8 : 5;
+        for (let i = 0; i < darkCount; i++) {
+          const angle = -Math.PI / 2 + (i - (darkCount - 1) / 2) * 0.35;
+          this.bullets.push({
+            x: bx + (i - (darkCount - 1) / 2) * 12, y: by - 15,
+            vx: Math.cos(angle) * 4, vy: Math.sin(angle) * 3 - 3,
+            w: 10, h: 10, type: 'dark-orb', gravity: true, life: 70, dmg: Math.floor(this.atk * 0.55)
+          });
+        }
+      }
+      // 攻击3: 召唤火妖
+      if (this.summonTimer <= 0 && dist < 450) {
+        this.summonTimer = 220;
+        const impCount = phase === 2 ? 3 : 2;
+        for (let i = 0; i < impCount; i++) {
+          if (typeof game !== 'undefined' && game.spawnMinion) {
+            game.spawnMinion('fire-demon', this.x - 20 + i * 30, this.y - 20);
+          }
+        }
+        if (typeof spawnParticles === 'function') {
+          spawnParticles(bx, by, '#ff4400', 20);
+        }
+      }
+      // 攻击4: 瞬间传送 (二阶段)
+      if (phase === 2 && this.animTimer % 150 === 0 && dist > 100) {
+        const tx = player.x + (Math.random() - 0.5) * 150;
+        if (typeof spawnParticles === 'function') {
+          spawnParticles(this.x + this.w / 2, this.y + this.h / 2, '#ff0000', 15);
+        }
+        this.x = Math.max(50, Math.min(currentLevel.worldW - this.w - 50, tx));
+        this.y = Math.max(100, this.y);
+        if (typeof spawnParticles === 'function') {
+          spawnParticles(this.x + this.w / 2, this.y + this.h / 2, '#ff0000', 15);
+        }
+      }
+    }
+  }
+
+  resolveCollisionX(platforms) {
+    for (let p of platforms) {
+      if (this.y + this.h > p.y + 3 && this.y < p.y + p.h) {
+        if (this.x + this.w > p.x && this.x < p.x + p.w) {
+          if (this.vx > 0) this.x = p.x - this.w;
+          else if (this.vx < 0) this.x = p.x + p.w;
+          this.vx = 0;
+        }
+      }
+    }
+  }
+
+  resolveCollisionY(platforms) {
+    for (let p of platforms) {
+      if (this.x + this.w > p.x + 2 && this.x < p.x + p.w - 2) {
+        if (this.y + this.h >= p.y && this.y + this.h - this.vy <= p.y + 4) {
+          this.y = p.y - this.h; this.vy = 0; this.onGround = true;
+        } else if (this.y <= p.y + p.h && this.y - this.vy >= p.y + p.h - 4) {
+          this.y = p.y + p.h; this.vy = 0;
+        }
+      }
+    }
+  }
+
+  takeDamage(dmg, critBonus = 0) {
+    const crit = Math.random() < (0.15 + critBonus);
+    const finalDmg = crit ? Math.floor(dmg * 1.5) : dmg;
+    this.hp -= finalDmg;
+    this.hitTimer = 12;
+    this.vx = -this.facing * 2;
+    this.vy = -3;
+    showDamage(this.x + this.w / 2, this.y - 10, finalDmg, crit);
+    spawnParticles(this.x + this.w / 2, this.y + this.h / 2, '#ffffff', 5);
+  }
+
+  draw(ctx, camX, camY) {
+    const sx = this.x - camX, sy = this.y - camY;
+    if (sx < -60 || sx > CANVAS_W + 60) return;
+
+    const bob = Math.sin(this.animTimer * 0.06) * 2;
+    const t = Date.now() * 0.003;
+
+    if (this.hitTimer > 0 && Math.floor(this.hitTimer / 3) % 2 === 0) {
+      ctx.globalAlpha = 0.5;
+    }
+
+    // 影子
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    ctx.beginPath();
+    ctx.ellipse(sx + this.w / 2, sy + this.h - 1, this.w / 2 - 2, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Boss 血条
+    if (this.boss) {
+      const barW = this.w + 10, barH = 6;
+      ctx.fillStyle = 'rgba(20,0,0,0.7)';
+      ctx.fillRect(sx - 5, sy - 16, barW, barH);
+      ctx.fillStyle = '#440000';
+      ctx.fillRect(sx - 5, sy - 16, barW, barH);
+      const hpGrad = ctx.createLinearGradient(0, sy - 16, 0, sy - 10);
+      hpGrad.addColorStop(0, '#ff3333');
+      hpGrad.addColorStop(1, '#aa0000');
+      ctx.fillStyle = hpGrad;
+      ctx.fillRect(sx - 5, sy - 16, barW * (this.hp / this.maxHP), barH);
+      ctx.strokeStyle = '#ff6666';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(sx - 5, sy - 16, barW, barH);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+      ctx.fillText('BOSS', sx + this.w / 2 - 16, sy - 18);
+    }
+
+    if (this.type === 'green-mushroom') {
+      // 蘑菇杆 - 渐变色
+      const stemGrad = ctx.createLinearGradient(0, sy + 10, 0, sy + this.h);
+      stemGrad.addColorStop(0, '#f0e6c8');
+      stemGrad.addColorStop(0.5, '#e8d8b0');
+      stemGrad.addColorStop(1, '#c8b898');
+      ctx.fillStyle = stemGrad;
+      ctx.beginPath();
+      ctx.roundRect(sx + 8, sy + 12, 14, 14, 3);
+      ctx.fill();
+      // 蘑菇杆纹理
+      ctx.fillStyle = 'rgba(0,0,0,0.05)';
+      ctx.fillRect(sx + 11, sy + 14, 3, 10);
+      ctx.fillRect(sx + 17, sy + 16, 2, 8);
+
+      // 蘑菇帽
+      const capGrad = ctx.createRadialGradient(sx + this.w / 2, sy + 8, 2, sx + this.w / 2, sy + 10, 18);
+      capGrad.addColorStop(0, '#66cc55');
+      capGrad.addColorStop(0.5, '#44aa44');
+      capGrad.addColorStop(1, '#338833');
+      ctx.fillStyle = capGrad;
+      ctx.beginPath();
+      ctx.ellipse(sx + this.w / 2, sy + 10, 16, 13, 0, Math.PI, 0);
+      ctx.fill();
+      // 帽檐
+      ctx.fillStyle = '#55bb55';
+      ctx.beginPath();
+      ctx.ellipse(sx + this.w / 2, sy + 12, 16, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 眼睛 - 白色底
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(sx + 11, sy + 4, 5, 0, Math.PI * 2);
+      ctx.arc(sx + 19, sy + 4, 5, 0, Math.PI * 2);
+      ctx.fill();
+      // 瞳孔
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.arc(sx + 12, sy + 4, 2.5, 0, Math.PI * 2);
+      ctx.arc(sx + 20, sy + 4, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      // 高光
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(sx + 10, sy + 3, 1, 0, Math.PI * 2);
+      ctx.arc(sx + 18, sy + 3, 1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 斑点
+      ctx.fillStyle = '#338833';
+      ctx.beginPath(); ctx.arc(sx + 7, sy + 2, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx + 23, sy + 2, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.beginPath(); ctx.arc(sx + 6, sy + 1, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx + 22, sy + 1, 1.5, 0, Math.PI * 2); ctx.fill();
+
+      // 嘴
+      ctx.fillStyle = '#aa3333';
+      ctx.beginPath();
+      ctx.arc(sx + this.w / 2, sy + 8, 3, 0, Math.PI);
+      ctx.fill();
+    } else if (this.type === 'blue-snail') {
+      // 身体
+      ctx.fillStyle = '#aaddff';
+      ctx.beginPath();
+      ctx.roundRect(sx + 2, sy + 16, 10, 10, 3);
+      ctx.fill();
+      ctx.fillStyle = '#bbddff';
+      ctx.fillRect(sx + 3, sy + 18, 7, 6);
+
+      // 壳 (螺旋)
+      const shellX = sx + this.w / 2, shellY = sy + 12;
+      const shellGrad = ctx.createRadialGradient(shellX - 2, shellY - 2, 2, shellX, shellY, 14);
+      shellGrad.addColorStop(0, '#6699dd');
+      shellGrad.addColorStop(0.4, '#4488cc');
+      shellGrad.addColorStop(0.8, '#3366aa');
+      shellGrad.addColorStop(1, '#224488');
+      ctx.fillStyle = shellGrad;
+      ctx.beginPath();
+      ctx.arc(shellX, shellY, 14, 0, Math.PI * 2);
+      ctx.fill();
+      // 壳螺旋纹
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(shellX, shellY, 10, -0.5, Math.PI * 1.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(shellX, shellY, 6, -0.3, Math.PI * 1.1);
+      ctx.stroke();
+      // 壳高光
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.beginPath();
+      ctx.arc(shellX - 3, shellY - 4, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 眼睛
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(sx + 5, sy + 18, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.arc(sx + 5, sy + 18, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 触角
+      ctx.strokeStyle = '#aaddff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx + 4, sy + 17);
+      ctx.quadraticCurveTo(sx + 2, sy + 8 + Math.sin(t) * 2, sx + 1, sy + 8);
+      ctx.stroke();
+      ctx.moveTo(sx + 7, sy + 17);
+      ctx.quadraticCurveTo(sx + 9, sy + 8 + Math.cos(t) * 2, sx + 10, sy + 8);
+      ctx.stroke();
+      // 触角球
+      ctx.fillStyle = '#aaddff';
+      ctx.beginPath();
+      ctx.arc(sx + 1, sy + 8, 1.5, 0, Math.PI * 2);
+      ctx.arc(sx + 10, sy + 8, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.type === 'boss') {
+      const bx = sx, by = sy;
+
+      // 腿
+      ctx.fillStyle = '#553322';
+      ctx.fillRect(bx + 5, by + 48, 10, 12);
+      ctx.fillRect(bx + this.w - 15, by + 48, 10, 12);
+      ctx.fillStyle = '#331100';
+      ctx.fillRect(bx + 4, by + 56, 12, 4);
+      ctx.fillRect(bx + this.w - 16, by + 56, 12, 4);
+
+      // 身体
+      const bodyGrad = ctx.createLinearGradient(0, by + 15, 0, by + 50);
+      bodyGrad.addColorStop(0, '#dd4444');
+      bodyGrad.addColorStop(0.4, '#cc3333');
+      bodyGrad.addColorStop(1, '#882222');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.roundRect(bx + 4, by + 14, this.w - 8, 38, 6);
+      ctx.fill();
+
+      // 肌肉线条
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(bx + 12, by + 20, 8, 20);
+      ctx.fillRect(bx + this.w - 20, by + 20, 8, 20);
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.fillRect(bx + this.w / 2 - 3, by + 18, 6, 28);
+
+      // 护甲
+      ctx.fillStyle = '#664422';
+      ctx.fillRect(bx + 6, by + 20, this.w - 12, 6);
+      ctx.fillStyle = '#553311';
+      ctx.fillRect(bx + 6, by + 26, this.w - 12, 3);
+
+      // 手臂
+      ctx.fillStyle = '#dd4444';
+      ctx.fillRect(bx - 2, by + 20, 10, 18);
+      ctx.fillRect(bx + this.w - 8, by + 20, 10, 18);
+      // 拳头
+      ctx.fillStyle = '#993322';
+      ctx.beginPath();
+      ctx.arc(bx + 4, by + 40, 8, 0, Math.PI * 2);
+      ctx.arc(bx + this.w - 4, by + 40, 8, 0, Math.PI * 2);
+      ctx.fill();
+      // 拳头刺
+      ctx.fillStyle = '#ddd';
+      for (let fi = 0; fi < 3; fi++) {
+        ctx.fillRect(bx - 4 + fi * 4, by + 32, 2, 5);
+        ctx.fillRect(bx + this.w - 6 + fi * 4, by + 32, 2, 5);
+      }
+
+      // 头
+      const headGrad = ctx.createRadialGradient(bx + this.w / 2, by + 6, 3, bx + this.w / 2, by + 8, 16);
+      headGrad.addColorStop(0, '#ff5555');
+      headGrad.addColorStop(1, '#aa2222');
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 8, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 角
+      ctx.fillStyle = '#555';
+      ctx.beginPath();
+      ctx.moveTo(bx + 10, by - 2);
+      ctx.lineTo(bx + 4, by - 14);
+      ctx.lineTo(bx + 14, by - 4);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + this.w - 10, by - 2);
+      ctx.lineTo(bx + this.w - 4, by - 14);
+      ctx.lineTo(bx + this.w - 14, by - 4);
+      ctx.fill();
+      // 角尖
+      ctx.fillStyle = '#777';
+      ctx.fillRect(bx + 5, by - 15, 4, 4);
+      ctx.fillRect(bx + this.w - 9, by - 15, 4, 4);
+
+      // 眼睛 (发光)
+      const eyeGlow = ctx.createRadialGradient(bx + 18, by + 5, 1, bx + 18, by + 5, 7);
+      eyeGlow.addColorStop(0, '#ff0');
+      eyeGlow.addColorStop(0.6, '#ff6600');
+      eyeGlow.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = eyeGlow;
+      ctx.beginPath(); ctx.arc(bx + 18, by + 5, 7, 0, Math.PI * 2); ctx.fill();
+      const eyeGlow2 = ctx.createRadialGradient(bx + this.w - 18, by + 5, 1, bx + this.w - 18, by + 5, 7);
+      eyeGlow2.addColorStop(0, '#ff0');
+      eyeGlow2.addColorStop(0.6, '#ff6600');
+      eyeGlow2.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = eyeGlow2;
+      ctx.beginPath(); ctx.arc(bx + this.w - 18, by + 5, 7, 0, Math.PI * 2); ctx.fill();
+
+      // 眼珠
+      ctx.fillStyle = '#ff0';
+      ctx.beginPath();
+      ctx.arc(bx + 18, by + 5, 5, 0, Math.PI * 2);
+      ctx.arc(bx + this.w - 18, by + 5, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f00';
+      ctx.beginPath();
+      ctx.arc(bx + 18, by + 5, 2.5, 0, Math.PI * 2);
+      ctx.arc(bx + this.w - 18, by + 5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 嘴 (尖牙)
+      ctx.fillStyle = '#200';
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 13, 8, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(bx + 16, by + 12, 3, 6);
+      ctx.fillRect(bx + 22, by + 12, 3, 6);
+      ctx.fillRect(bx + this.w - 20, by + 12, 3, 6);
+      ctx.fillRect(bx + this.w - 26, by + 12, 3, 6);
+
+      // 呼吸动画
+      ctx.fillStyle = `rgba(255,0,0,${0.1 + Math.sin(t * 3) * 0.05})`;
+      ctx.fillRect(bx - 4, by + 10, this.w + 8, 46);
+    } else if (this.type === 'dark-bat') {
+      const bx = sx, by = sy;
+      // 身体
+      ctx.fillStyle = '#3a2050';
+      ctx.beginPath();
+      ctx.ellipse(bx + this.w / 2, by + 16, 12, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 翅膀张开
+      ctx.fillStyle = '#4a2860';
+      const wingFlap = Math.sin(this.animTimer * 0.15) * 12;
+      ctx.beginPath();
+      ctx.moveTo(bx + 4, by + 12);
+      ctx.quadraticCurveTo(bx - 12, by - wingFlap * 0.6, bx - 6, by + 2 + wingFlap * 0.5);
+      ctx.quadraticCurveTo(bx - 10, by + 18, bx + 4, by + 20);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + this.w - 4, by + 12);
+      ctx.quadraticCurveTo(bx + this.w + 10, by - wingFlap * 0.6, bx + this.w + 4, by + 2 + wingFlap * 0.5);
+      ctx.quadraticCurveTo(bx + this.w + 8, by + 18, bx + this.w - 4, by + 20);
+      ctx.fill();
+      // 眼睛 (红色发光)
+      const eyeGlowGrad = ctx.createRadialGradient(bx + 10, by + 14, 1, bx + 10, by + 14, 7);
+      eyeGlowGrad.addColorStop(0, '#ff2222');
+      eyeGlowGrad.addColorStop(0.5, 'rgba(255,0,0,0.4)');
+      eyeGlowGrad.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = eyeGlowGrad;
+      ctx.beginPath(); ctx.arc(bx + 10, by + 14, 7, 0, Math.PI * 2); ctx.fill();
+      const eyeGlowGrad2 = ctx.createRadialGradient(bx + this.w - 10, by + 14, 1, bx + this.w - 10, by + 14, 7);
+      eyeGlowGrad2.addColorStop(0, '#ff2222');
+      eyeGlowGrad2.addColorStop(0.5, 'rgba(255,0,0,0.4)');
+      eyeGlowGrad2.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = eyeGlowGrad2;
+      ctx.beginPath(); ctx.arc(bx + this.w - 10, by + 14, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff0';
+      ctx.beginPath(); ctx.arc(bx + 10, by + 14, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + this.w - 10, by + 14, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f00';
+      ctx.beginPath(); ctx.arc(bx + 10, by + 14, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + this.w - 10, by + 14, 1.5, 0, Math.PI * 2); ctx.fill();
+      // 尖牙
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(bx + 14, by + 20, 2, 5);
+      ctx.fillRect(bx + 20, by + 20, 2, 5);
+      // 脚爪
+      ctx.fillStyle = '#2a1040';
+      ctx.fillRect(bx + 8, by + 23, 6, 4);
+      ctx.fillRect(bx + this.w - 14, by + 23, 6, 4);
+    } else if (this.type === 'skeleton') {
+      const bx = sx, by = sy;
+      // 骨盆
+      ctx.fillStyle = '#c8c0b0';
+      ctx.fillRect(bx + 10, by + 32, 14, 8);
+      // 肋骨
+      ctx.fillStyle = '#d8d0c0';
+      ctx.fillRect(bx + 6, by + 14, 22, 20);
+      ctx.strokeStyle = '#a09888';
+      ctx.lineWidth = 1;
+      for (let ri = 0; ri < 5; ri++) {
+        ctx.beginPath();
+        ctx.moveTo(bx + 8, by + 16 + ri * 4);
+        ctx.lineTo(bx + 26, by + 16 + ri * 4);
+        ctx.stroke();
+      }
+      // 脊柱
+      ctx.fillStyle = '#b0a898';
+      ctx.fillRect(bx + 15, by + 10, 4, 26);
+      // 手臂
+      ctx.fillStyle = '#c8c0b0';
+      const armSwing = Math.sin(this.animTimer * 0.08) * 3;
+      ctx.fillRect(bx + 2, by + 13 + armSwing, 8, 5);
+      ctx.fillRect(bx + this.w - 10, by + 13 - armSwing, 8, 5);
+      // 腿
+      ctx.fillRect(bx + 9, by + 38, 7, 8);
+      ctx.fillRect(bx + 18, by + 38, 7, 8);
+      // 头骨
+      ctx.fillStyle = '#ddd8c8';
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 7, 11, 0, Math.PI * 2);
+      ctx.fill();
+      // 眼窝 - 发光绿色
+      const skGlowGrad = ctx.createRadialGradient(bx + 14, by + 6, 1, bx + 14, by + 6, 5);
+      skGlowGrad.addColorStop(0, '#0f0');
+      skGlowGrad.addColorStop(1, 'rgba(0,255,0,0)');
+      ctx.fillStyle = skGlowGrad;
+      ctx.beginPath(); ctx.arc(bx + 14, by + 6, 5, 0, Math.PI * 2); ctx.fill();
+      const skGlowGrad2 = ctx.createRadialGradient(bx + this.w - 14, by + 6, 1, bx + this.w - 14, by + 6, 5);
+      skGlowGrad2.addColorStop(0, '#0f0');
+      skGlowGrad2.addColorStop(1, 'rgba(0,255,0,0)');
+      ctx.fillStyle = skGlowGrad2;
+      ctx.beginPath(); ctx.arc(bx + this.w - 14, by + 6, 5, 0, Math.PI * 2); ctx.fill();
+      // 下颚
+      ctx.fillStyle = '#ccc5b5';
+      ctx.fillRect(bx + 12, by + 12, 10, 5);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(bx + 13, by + 14, 8, 2);
+      // 头顶裂缝
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(bx + 12, by - 1);
+      ctx.lineTo(bx + 14, by - 4);
+      ctx.lineTo(bx + 17, by - 2);
+      ctx.stroke();
+    } else if (this.type === 'fire-demon') {
+      const bx = sx, by = sy;
+      const flicker = Math.sin(this.animTimer * 0.12) * 0.15 + 0.85;
+      // 火焰光环
+      for (let fi = 0; fi < 5; fi++) {
+        const fa = 0.15 + Math.sin(t * 5 + fi) * 0.05;
+        const fgGrad = ctx.createRadialGradient(bx + this.w / 2, by + 20, 5, bx + this.w / 2, by + 20, 28 + fi * 3);
+        fgGrad.addColorStop(0, `rgba(255,${80 + fi * 20},0,0)`);
+        fgGrad.addColorStop(0.5, `rgba(255,${40 + fi * 15},0,${fa})`);
+        fgGrad.addColorStop(1, 'rgba(255,0,0,0)');
+        ctx.fillStyle = fgGrad;
+        ctx.beginPath(); ctx.arc(bx + this.w / 2, by + 20, 28 + fi * 3, 0, Math.PI * 2); ctx.fill();
+      }
+      // 身体 (暗红)
+      const demonBodyGrad = ctx.createLinearGradient(0, by + 10, 0, by + 40);
+      demonBodyGrad.addColorStop(0, '#cc3322');
+      demonBodyGrad.addColorStop(0.5, '#aa2211');
+      demonBodyGrad.addColorStop(1, '#771100');
+      ctx.fillStyle = demonBodyGrad;
+      ctx.fillRect(bx + 6, by + 12, this.w - 12, 26);
+      // 肌肉线
+      ctx.fillStyle = 'rgba(255,100,50,0.3)';
+      ctx.fillRect(bx + 10, by + 16, 6, 14);
+      ctx.fillRect(bx + this.w - 16, by + 16, 6, 14);
+      // 头
+      const demonHeadGrad = ctx.createRadialGradient(bx + this.w / 2, by + 6, 2, bx + this.w / 2, by + 6, 12);
+      demonHeadGrad.addColorStop(0, '#ff5544');
+      demonHeadGrad.addColorStop(1, '#992211');
+      ctx.fillStyle = demonHeadGrad;
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 6, 12, 0, Math.PI * 2);
+      ctx.fill();
+      // 角
+      ctx.fillStyle = '#332200';
+      ctx.beginPath();
+      ctx.moveTo(bx + 8, by - 2);
+      ctx.lineTo(bx + 3, by - 14);
+      ctx.lineTo(bx + 12, by - 3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + this.w - 8, by - 2);
+      ctx.lineTo(bx + this.w - 3, by - 14);
+      ctx.lineTo(bx + this.w - 12, by - 3);
+      ctx.fill();
+      // 眼睛
+      const demonEyeGrad = ctx.createRadialGradient(bx + 14, by + 4, 1, bx + 14, by + 4, 5);
+      demonEyeGrad.addColorStop(0, '#ff0');
+      demonEyeGrad.addColorStop(1, 'rgba(255,100,0,0)');
+      ctx.fillStyle = demonEyeGrad;
+      ctx.beginPath(); ctx.arc(bx + 14, by + 4, 5, 0, Math.PI * 2); ctx.fill();
+      const demonEyeGrad2 = ctx.createRadialGradient(bx + this.w - 14, by + 4, 1, bx + this.w - 14, by + 4, 5);
+      demonEyeGrad2.addColorStop(0, '#ff0');
+      demonEyeGrad2.addColorStop(1, 'rgba(255,100,0,0)');
+      ctx.fillStyle = demonEyeGrad2;
+      ctx.beginPath(); ctx.arc(bx + this.w - 14, by + 4, 5, 0, Math.PI * 2); ctx.fill();
+      // 手臂带火焰
+      ctx.fillStyle = '#cc3322';
+      ctx.fillRect(bx - 2, by + 14, 10, 16);
+      ctx.fillRect(bx + this.w - 8, by + 14, 10, 16);
+      // 爪子
+      ctx.fillStyle = '#220000';
+      for (let ci = 0; ci < 3; ci++) {
+        ctx.fillRect(bx - 3 + ci * 4, by + 28, 2, 6);
+        ctx.fillRect(bx + this.w - 9 + ci * 4, by + 28, 2, 6);
+      }
+      // 火焰粒子
+      ctx.fillStyle = `rgba(255,${100 + Math.floor(flicker * 80)},0,${0.5 * flicker})`;
+      ctx.beginPath(); ctx.arc(bx - 2, by + 34, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + this.w + 2, by + 34, 4, 0, Math.PI * 2); ctx.fill();
+    } else if (this.type === 'dark-knight') {
+      const bx = sx, by = sy;
+      // 腿甲
+      ctx.fillStyle = '#1a1a2a';
+      ctx.fillRect(bx + 7, by + 34, 9, 16);
+      ctx.fillRect(bx + this.w - 16, by + 34, 9, 16);
+      ctx.fillStyle = '#333';
+      ctx.fillRect(bx + 6, by + 46, 11, 4);
+      ctx.fillRect(bx + this.w - 17, by + 46, 11, 4);
+      // 身体盔甲
+      const armorGrad = ctx.createLinearGradient(0, by + 12, 0, by + 36);
+      armorGrad.addColorStop(0, '#3a3a4a');
+      armorGrad.addColorStop(0.4, '#2a2a3a');
+      armorGrad.addColorStop(1, '#1a1a2a');
+      ctx.fillStyle = armorGrad;
+      ctx.fillRect(bx + 5, by + 12, this.w - 10, 24);
+      // 胸甲纹理
+      ctx.fillStyle = '#4a4a5a';
+      ctx.fillRect(bx + 8, by + 14, 6, 10);
+      ctx.fillRect(bx + this.w - 14, by + 14, 6, 10);
+      ctx.fillStyle = '#555';
+      ctx.fillRect(bx + this.w / 2 - 2, by + 16, 4, 16);
+      // 腰带
+      ctx.fillStyle = '#222';
+      ctx.fillRect(bx + 4, by + 32, this.w - 8, 4);
+      ctx.fillStyle = '#c44';
+      ctx.fillRect(bx + this.w / 2 - 3, by + 31, 6, 5);
+      // 头盔
+      const helmGrad = ctx.createRadialGradient(bx + this.w / 2, by + 3, 2, bx + this.w / 2, by + 3, 15);
+      helmGrad.addColorStop(0, '#4a4a5a');
+      helmGrad.addColorStop(1, '#1a1a2a');
+      ctx.fillStyle = helmGrad;
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 5, 14, 0, Math.PI * 2);
+      ctx.fill();
+      // 头盔角
+      ctx.fillStyle = '#333';
+      ctx.beginPath();
+      ctx.moveTo(bx + 6, by - 2);
+      ctx.lineTo(bx + 4, by - 12);
+      ctx.lineTo(bx + 10, by - 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + this.w - 6, by - 2);
+      ctx.lineTo(bx + this.w - 4, by - 12);
+      ctx.lineTo(bx + this.w - 10, by - 2);
+      ctx.fill();
+      // 面罩/发光眼
+      ctx.fillStyle = '#000';
+      ctx.fillRect(bx + 12, by + 2, this.w - 24, 8);
+      const visorGrad = ctx.createRadialGradient(bx + 15, by + 5, 1, bx + 15, by + 5, 4);
+      visorGrad.addColorStop(0, '#f44');
+      visorGrad.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = visorGrad;
+      ctx.beginPath(); ctx.arc(bx + 15, by + 5, 4, 0, Math.PI * 2); ctx.fill();
+      const visorGrad2 = ctx.createRadialGradient(bx + this.w - 15, by + 5, 1, bx + this.w - 15, by + 5, 4);
+      visorGrad2.addColorStop(0, '#f44');
+      visorGrad2.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = visorGrad2;
+      ctx.beginPath(); ctx.arc(bx + this.w - 15, by + 5, 4, 0, Math.PI * 2); ctx.fill();
+      // 肩甲
+      ctx.fillStyle = '#3a3a4a';
+      ctx.beginPath();
+      ctx.arc(bx + 4, by + 18, 7, 0, Math.PI * 2);
+      ctx.arc(bx + this.w - 4, by + 18, 7, 0, Math.PI * 2);
+      ctx.fill();
+      // 大剑
+      ctx.fillStyle = '#556';
+      ctx.fillRect(bx + this.w + 2, by + 14, 4, 24);
+      ctx.fillStyle = '#88a';
+      ctx.fillRect(bx + this.w + 1, by + 16, 2, 20);
+      ctx.fillStyle = '#333';
+      ctx.fillRect(bx + this.w + 1, by + 12, 5, 4);
+      ctx.fillStyle = '#d44';
+      ctx.fillRect(bx + this.w + 1, by + 10, 5, 3);
+      // 盾牌
+      ctx.fillStyle = '#2a2a3a';
+      ctx.beginPath();
+      ctx.arc(bx - 2, by + 20, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#555';
+      ctx.beginPath();
+      ctx.arc(bx - 2, by + 20, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.type === 'forest-guardian') {
+      const bx = sx, by = sy, phase = game.bossPhase || 1;
+      const ragePulse = phase === 2 ? 1 + Math.sin(t * 4) * 0.08 : 1;
+      // 根/腿
+      ctx.fillStyle = '#4a3020';
+      ctx.fillRect(bx + 8, by + 54, 12, 18);
+      ctx.fillRect(bx + this.w - 20, by + 54, 12, 18);
+      ctx.fillRect(bx + 24, by + 52, 12, 20);
+      // 根须
+      ctx.fillStyle = '#3a2010';
+      ctx.beginPath();
+      ctx.moveTo(bx + 10, by + 70);
+      ctx.quadraticCurveTo(bx + 4, by + 76, bx + 2, by + 72);
+      ctx.quadraticCurveTo(bx + 8, by + 68, bx + 10, by + 70);
+      ctx.fill();
+      // 树干身体
+      const trunkGrad = ctx.createLinearGradient(0, by + 10, 0, by + 58);
+      trunkGrad.addColorStop(0, '#5a8a3a');
+      trunkGrad.addColorStop(0.3, '#4a7a2a');
+      trunkGrad.addColorStop(0.7, '#3a5a1a');
+      trunkGrad.addColorStop(1, '#2a4a10');
+      ctx.fillStyle = trunkGrad;
+      ctx.fillRect(bx + 10, by + 12, this.w - 20, 46);
+      // 树皮纹理
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      for (let ti = 0; ti < 4; ti++) {
+        ctx.fillRect(bx + 14, by + 16 + ti * 10, this.w - 28, 2);
+      }
+      // 树枝手臂
+      ctx.fillStyle = '#4a7a2a';
+      const brSway = Math.sin(this.animTimer * 0.05) * 6;
+      ctx.fillRect(bx - 8, by + 20 + brSway, 20, 8);
+      ctx.fillRect(bx + this.w - 12, by + 20 - brSway, 20, 8);
+      // 拳头/木瘤
+      ctx.fillStyle = '#3a5a1a';
+      ctx.beginPath();
+      ctx.arc(bx + 4, by + 24 + brSway, 10, 0, Math.PI * 2);
+      ctx.arc(bx + this.w - 4, by + 24 - brSway, 10, 0, Math.PI * 2);
+      ctx.fill();
+      // 头部 (树冠球)
+      const crownGrad = ctx.createRadialGradient(bx + this.w / 2, by + 2, 3, bx + this.w / 2, by + 4, 20 * ragePulse);
+      crownGrad.addColorStop(0, phase === 2 ? '#ff7744' : '#88cc55');
+      crownGrad.addColorStop(0.5, phase === 2 ? '#cc4422' : '#55aa33');
+      crownGrad.addColorStop(1, '#225511');
+      ctx.fillStyle = crownGrad;
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 2, 20 * ragePulse, 0, Math.PI * 2);
+      ctx.fill();
+      // 树叶簇
+      ctx.fillStyle = phase === 2 ? '#ff6633' : '#66aa44';
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2 - 8, by - 10 * ragePulse, 10 * ragePulse, 0, Math.PI * 2);
+      ctx.arc(bx + this.w / 2 + 8, by - 10 * ragePulse, 10 * ragePulse, 0, Math.PI * 2);
+      ctx.arc(bx + this.w / 2, by - 16 * ragePulse, 9 * ragePulse, 0, Math.PI * 2);
+      ctx.fill();
+      // 眼睛
+      const fgEyeGlow = ctx.createRadialGradient(bx + 22, by + 2, 1, bx + 22, by + 2, 6);
+      fgEyeGlow.addColorStop(0, phase === 2 ? '#f00' : '#ff0');
+      fgEyeGlow.addColorStop(1, 'rgba(255,200,0,0)');
+      ctx.fillStyle = fgEyeGlow;
+      ctx.beginPath(); ctx.arc(bx + 22, by + 2, 6, 0, Math.PI * 2); ctx.fill();
+      const fgEyeGlow2 = ctx.createRadialGradient(bx + this.w - 22, by + 2, 1, bx + this.w - 22, by + 2, 6);
+      fgEyeGlow2.addColorStop(0, phase === 2 ? '#f00' : '#ff0');
+      fgEyeGlow2.addColorStop(1, 'rgba(255,200,0,0)');
+      ctx.fillStyle = fgEyeGlow2;
+      ctx.beginPath(); ctx.arc(bx + this.w - 22, by + 2, 6, 0, Math.PI * 2); ctx.fill();
+      // 二阶段荆棘纹
+      if (phase === 2) {
+        ctx.strokeStyle = 'rgba(255,60,0,0.7)';
+        ctx.lineWidth = 2;
+        for (let vi = 0; vi < 3; vi++) {
+          ctx.beginPath();
+          ctx.moveTo(bx + 14, by + 18 + vi * 12);
+          ctx.lineTo(bx + this.w - 14, by + 28 + vi * 8);
+          ctx.stroke();
+        }
+      }
+    } else if (this.type === 'stone-golem') {
+      const bx = sx, by = sy, phase = game.bossPhase || 1;
+      const ragePulse = phase === 2 ? 1 + Math.sin(t * 3) * 0.06 : 1;
+      // 腿
+      ctx.fillStyle = '#666';
+      ctx.fillRect(bx + 8, by + 52, 14, 22);
+      ctx.fillRect(bx + this.w - 22, by + 52, 14, 22);
+      // 脚
+      ctx.fillStyle = '#555';
+      ctx.fillRect(bx + 4, by + 68, 20, 6);
+      ctx.fillRect(bx + this.w - 24, by + 68, 20, 6);
+      // 身体 - 多层石质
+      const golemBodyGrad = ctx.createLinearGradient(0, by + 10, 0, by + 56);
+      golemBodyGrad.addColorStop(0, '#aaa');
+      golemBodyGrad.addColorStop(0.3, '#999');
+      golemBodyGrad.addColorStop(0.6, '#777');
+      golemBodyGrad.addColorStop(1, '#555');
+      ctx.fillStyle = golemBodyGrad;
+      ctx.fillRect(bx + 4, by + 10, this.w - 8, 46);
+      // 石块纹理
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx + 10, by + 14, 14 * ragePulse, 12 * ragePulse);
+      ctx.strokeRect(bx + this.w - 24, by + 14, 14 * ragePulse, 12 * ragePulse);
+      ctx.strokeRect(bx + 14, by + 30, this.w - 28, 10);
+      ctx.strokeRect(bx + 10, by + 42, 16, 12);
+      ctx.strokeRect(bx + this.w - 26, by + 42, 16, 12);
+      // 水晶核心 (发光的弱点)
+      const crystalGlow = ctx.createRadialGradient(bx + this.w / 2, by + 32, 2, bx + this.w / 2, by + 32, 10 * ragePulse);
+      crystalGlow.addColorStop(0, phase === 2 ? '#ff4444' : '#aaccff');
+      crystalGlow.addColorStop(0.4, phase === 2 ? 'rgba(255,100,0,0.8)' : 'rgba(100,180,255,0.7)');
+      crystalGlow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = crystalGlow;
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 32, 10 * ragePulse, 0, Math.PI * 2);
+      ctx.fill();
+      // 头部
+      const golemHeadGrad = ctx.createRadialGradient(bx + this.w / 2, by + 0, 3, bx + this.w / 2, by + 4, 16 * ragePulse);
+      golemHeadGrad.addColorStop(0, '#bbb');
+      golemHeadGrad.addColorStop(1, '#666');
+      ctx.fillStyle = golemHeadGrad;
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 4, 16 * ragePulse, 0, Math.PI * 2);
+      ctx.fill();
+      // 裂纹纹理
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(bx + 14, by - 4);
+      ctx.lineTo(bx + 18, by + 2);
+      ctx.lineTo(bx + 16, by + 6);
+      ctx.stroke();
+      // 眼睛
+      const sgEyeGlow = ctx.createRadialGradient(bx + 24, by + 2, 1, bx + 24, by + 2, 6);
+      sgEyeGlow.addColorStop(0, phase === 2 ? '#ff0' : '#aaddff');
+      sgEyeGlow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sgEyeGlow;
+      ctx.beginPath(); ctx.arc(bx + 24, by + 2, 6, 0, Math.PI * 2); ctx.fill();
+      const sgEyeGlow2 = ctx.createRadialGradient(bx + this.w - 24, by + 2, 1, bx + this.w - 24, by + 2, 6);
+      sgEyeGlow2.addColorStop(0, phase === 2 ? '#ff0' : '#aaddff');
+      sgEyeGlow2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sgEyeGlow2;
+      ctx.beginPath(); ctx.arc(bx + this.w - 24, by + 2, 6, 0, Math.PI * 2); ctx.fill();
+      // 手臂
+      ctx.fillStyle = '#777';
+      ctx.fillRect(bx - 6, by + 18, 14, 20);
+      ctx.fillRect(bx + this.w - 8, by + 18, 14, 20);
+      ctx.fillStyle = '#555';
+      ctx.beginPath();
+      ctx.arc(bx + 2, by + 40, 10, 0, Math.PI * 2);
+      ctx.arc(bx + this.w - 2, by + 40, 10, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.type === 'demon-lord') {
+      const bx = sx, by = sy, phase = game.bossPhase || 1;
+      const ragePulse = phase === 2 ? 1 + Math.sin(t * 4) * 0.1 : 1;
+      // 火焰光环
+      for (let fi = 0; fi < 8; fi++) {
+        const fa = 0.1 + Math.sin(t * 6 + fi * 0.8) * 0.04;
+        const fgGrad = ctx.createRadialGradient(bx + this.w / 2, by + 28, 8, bx + this.w / 2, by + 28, 40 + fi * 5);
+        fgGrad.addColorStop(0, `rgba(255,${30 + fi * 15},0,${fa * 2})`);
+        fgGrad.addColorStop(1, 'rgba(255,0,0,0)');
+        ctx.fillStyle = fgGrad;
+        ctx.beginPath(); ctx.arc(bx + this.w / 2, by + 28, 40 + fi * 5, 0, Math.PI * 2); ctx.fill();
+      }
+      // 腿 (蹄)
+      ctx.fillStyle = '#1a0000';
+      ctx.fillRect(bx + 8, by + 56, 14, 24);
+      ctx.fillRect(bx + this.w - 22, by + 56, 14, 24);
+      ctx.fillStyle = '#300';
+      ctx.fillRect(bx + 6, by + 74, 18, 6);
+      ctx.fillRect(bx + this.w - 24, by + 74, 18, 6);
+      // 身体
+      const dlBodyGrad = ctx.createLinearGradient(0, by + 14, 0, by + 56);
+      dlBodyGrad.addColorStop(0, '#cc3322');
+      dlBodyGrad.addColorStop(0.4, '#881111');
+      dlBodyGrad.addColorStop(1, '#440000');
+      ctx.fillStyle = dlBodyGrad;
+      ctx.fillRect(bx + 6, by + 14, this.w - 12, 44);
+      // 肌肉纹
+      ctx.fillStyle = 'rgba(255,60,20,0.25)';
+      ctx.fillRect(bx + 12, by + 18, 10, 26);
+      ctx.fillRect(bx + this.w - 22, by + 18, 10, 26);
+      // 胸甲
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(bx + 10, by + 18, this.w - 20, 6);
+      ctx.fillStyle = '#cc0';
+      ctx.fillRect(bx + this.w / 2 - 4, by + 16, 8, 8);
+      // 翅膀 (折叠)
+      ctx.fillStyle = '#1a0000';
+      ctx.beginPath();
+      ctx.moveTo(bx - 4, by + 20);
+      ctx.quadraticCurveTo(bx - 22, by + 2, bx - 14, by - 14);
+      ctx.quadraticCurveTo(bx - 4, by + 8, bx + 4, by + 30);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + this.w + 4, by + 20);
+      ctx.quadraticCurveTo(bx + this.w + 22, by + 2, bx + this.w + 14, by - 14);
+      ctx.quadraticCurveTo(bx + this.w + 4, by + 8, bx + this.w - 4, by + 30);
+      ctx.fill();
+      // 头部
+      const dlHeadGrad = ctx.createRadialGradient(bx + this.w / 2, by + 2, 4, bx + this.w / 2, by + 4, 18 * ragePulse);
+      dlHeadGrad.addColorStop(0, '#ff5544');
+      dlHeadGrad.addColorStop(0.5, '#cc2211');
+      dlHeadGrad.addColorStop(1, '#660000');
+      ctx.fillStyle = dlHeadGrad;
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 4, 18 * ragePulse, 0, Math.PI * 2);
+      ctx.fill();
+      // 大角
+      ctx.fillStyle = '#110000';
+      ctx.beginPath();
+      ctx.moveTo(bx + 12, by - 6);
+      ctx.lineTo(bx + 2, by - 24);
+      ctx.lineTo(bx + 8, by - 22);
+      ctx.lineTo(bx + 16, by - 4);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + this.w - 12, by - 6);
+      ctx.lineTo(bx + this.w - 2, by - 24);
+      ctx.lineTo(bx + this.w - 8, by - 22);
+      ctx.lineTo(bx + this.w - 16, by - 4);
+      ctx.fill();
+      // 火焰王冠
+      for (let ci = 0; ci < 7; ci++) {
+        const cx = bx + 8 + ci * (this.w - 16) / 6;
+        const ch = 8 + Math.sin(t * 8 + ci) * 4;
+        ctx.fillStyle = `rgba(255,${100 + ci * 15},0,${0.6 + Math.sin(t * 4 + ci) * 0.3})`;
+        ctx.beginPath();
+        ctx.moveTo(cx - 3, by - 14 * ragePulse);
+        ctx.quadraticCurveTo(cx, by - 14 * ragePulse - ch, cx + 3, by - 14 * ragePulse);
+        ctx.fill();
+      }
+      // 眼睛
+      const dlEyeGlow = ctx.createRadialGradient(bx + 30, by + 2, 2, bx + 30, by + 2, 8);
+      dlEyeGlow.addColorStop(0, '#fff');
+      dlEyeGlow.addColorStop(0.3, '#ff0');
+      dlEyeGlow.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = dlEyeGlow;
+      ctx.beginPath(); ctx.arc(bx + 28, by + 2, 8, 0, Math.PI * 2); ctx.fill();
+      const dlEyeGlow2 = ctx.createRadialGradient(bx + this.w - 30, by + 2, 2, bx + this.w - 30, by + 2, 8);
+      dlEyeGlow2.addColorStop(0, '#fff');
+      dlEyeGlow2.addColorStop(0.3, '#ff0');
+      dlEyeGlow2.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = dlEyeGlow2;
+      ctx.beginPath(); ctx.arc(bx + this.w - 28, by + 2, 8, 0, Math.PI * 2); ctx.fill();
+      // 嘴 (獠牙)
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(bx + this.w / 2, by + 14, 8 * ragePulse, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      for (let fi = 0; fi < 4; fi++) {
+        ctx.fillRect(bx + 26 + fi * 5, by + 13, 2, 6);
+      }
+    }
+
+    ctx.globalAlpha = 1;
+
+    // 子弹
+    for (let b of this.bullets) {
+      const bx = b.x - camX, by = b.y - camY;
+      const bt = b.type || 'normal';
+
+      if (bt === 'vine-whip') {
+        // 藤蔓鞭击 - 绿色带刺长条
+        ctx.fillStyle = '#44aa33';
+        ctx.fillRect(bx, by, b.w, b.h);
+        ctx.fillStyle = '#66cc55';
+        ctx.fillRect(bx + 2, by + 1, b.w - 4, 3);
+        // 刺
+        ctx.fillStyle = '#228811';
+        for (let si = 0; si < b.w; si += 8) {
+          ctx.fillRect(bx + si, by - 3, 3, 6);
+        }
+      } else if (bt === 'spore') {
+        // 毒孢子 - 紫色圆形弹跳
+        const sporeGrad = ctx.createRadialGradient(bx + 5, by + 5, 1, bx + 5, by + 5, 8);
+        sporeGrad.addColorStop(0, '#cc88ff');
+        sporeGrad.addColorStop(0.5, '#8833cc');
+        sporeGrad.addColorStop(1, 'rgba(80,20,120,0)');
+        ctx.fillStyle = sporeGrad;
+        ctx.beginPath(); ctx.arc(bx + 5, by + 5, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ddaaff';
+        ctx.beginPath(); ctx.arc(bx + 3, by + 3, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (bt === 'shockwave') {
+        // 震地波 - 水平扩散波纹
+        const progress = 1 - (b.life / 40);
+        const alpha = 1 - progress;
+        ctx.strokeStyle = `rgba(180,170,150,${alpha})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        const waveX = bx + progress * b.vx * 15;
+        ctx.moveTo(waveX - 15, by + 7);
+        ctx.quadraticCurveTo(waveX, by - 4, waveX + 15, by + 7);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(200,190,170,${alpha * 0.6})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(waveX - 20, by + 9);
+        ctx.quadraticCurveTo(waveX + 5, by - 1, waveX + 20, by + 9);
+        ctx.stroke();
+      } else if (bt === 'rock') {
+        // 落石 - 灰色石头
+        ctx.fillStyle = '#888';
+        ctx.beginPath();
+        ctx.moveTo(bx + 8, by);
+        ctx.lineTo(bx + 16, by + 5);
+        ctx.lineTo(bx + 14, by + 14);
+        ctx.lineTo(bx + 2, by + 14);
+        ctx.lineTo(bx, by + 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#aaa';
+        ctx.fillRect(bx + 3, by + 2, 6, 4);
+        ctx.strokeStyle = '#666';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      } else if (bt === 'fire-breath') {
+        // 火焰吐息 - 橙红火焰
+        const fireGrad = ctx.createRadialGradient(bx + 6, by + 6, 2, bx + 6, by + 6, 8);
+        fireGrad.addColorStop(0, '#fff');
+        fireGrad.addColorStop(0.3, '#ffaa00');
+        fireGrad.addColorStop(0.7, '#ff4400');
+        fireGrad.addColorStop(1, 'rgba(255,0,0,0)');
+        ctx.fillStyle = fireGrad;
+        ctx.beginPath(); ctx.arc(bx + 6, by + 6, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffcc44';
+        ctx.beginPath(); ctx.arc(bx + 4, by + 4, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (bt === 'dark-orb') {
+        // 暗影弹 - 黑紫光球
+        const darkGrad = ctx.createRadialGradient(bx + 5, by + 5, 1, bx + 5, by + 5, 8);
+        darkGrad.addColorStop(0, '#aa88ff');
+        darkGrad.addColorStop(0.4, '#5522aa');
+        darkGrad.addColorStop(1, 'rgba(20,0,40,0)');
+        ctx.fillStyle = darkGrad;
+        ctx.beginPath(); ctx.arc(bx + 5, by + 5, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ddaaff';
+        ctx.beginPath(); ctx.arc(bx + 3, by + 3, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // 普通子弹 (蓝色蜗牛)
+        const bulletGlow = ctx.createRadialGradient(bx + 5, by + 4, 2, bx + 5, by + 4, 8);
+        bulletGlow.addColorStop(0, 'rgba(150,210,255,0.8)');
+        bulletGlow.addColorStop(1, 'rgba(150,210,255,0)');
+        ctx.fillStyle = bulletGlow;
+        ctx.beginPath();
+        ctx.arc(bx + 5, by + 4, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#bbddff';
+        ctx.beginPath();
+        ctx.arc(bx + 5, by + 4, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(bx + 4, by + 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+// ==================== 游戏类 ====================
+class Game {
+  constructor() {
+    this.state = 'menu';
+    this.players = [];
+    this.twoPlayerMode = false;
+    this.monsters = [];
+    this.drops = [];
+    this.camX = 0; this.camY = 0;
+    this.targetCamX = 0; this.targetCamY = 0;
+    this.shakeAmount = 0;
+    this.currentLevelIndex = 0;
+    this.boss = null;
+    this.bossPhase = 1;
+    this.bossArenaActive = false;
+    this.portalActive = false;
+    this.portalX = 0; this.portalY = 0;
+    this.shopOpen = false;
+  }
+
+  init(mode = 1) {
+    this.twoPlayerMode = mode === 2;
+    this.players = [new Player(1)];
+    if (this.twoPlayerMode) this.players.push(new Player(2));
+    this.loadLevel(0);
+    document.getElementById('hud-p2').style.display = this.twoPlayerMode ? 'flex' : 'none';
+    this.shopOpen = false;
+    document.getElementById('shop-screen').style.display = 'none';
+  }
+
+  loadLevel(index) {
+    this.currentLevelIndex = index;
+    currentLevel = LEVEL_CONFIG[index];
+    platforms = currentLevel.platforms;
+    this.boss = null;
+    this.bossPhase = 1;
+    this.bossArenaActive = false;
+    this.portalActive = false;
+    this.drops = [];
+    this.monsters = currentLevel.monsters.map(s => new Monster(s.type, s.x, s.y, s.patrolMin, s.patrolMax));
+    for (let p of this.players) {
+      p.x = p.playerIndex === 1 ? 80 : 130;
+      p.y = GROUND_Y - 48;
+      p.vy = 0; p.vx = 0;
+      p.state = 'idle';
+    }
+    const p0 = this.players[0];
+    this.camX = p0.x - CANVAS_W / 2;
+    this.camY = p0.y - CANVAS_H / 2;
+    this.targetCamX = this.camX;
+    this.targetCamY = this.camY;
+    updateHUD();
+  }
+
+  update() {
+    if (this.state !== 'playing') return;
+
+    const alivePlayers = this.players.filter(p => p.state !== 'dead');
+
+    // 所有玩家更新
+    for (let p of this.players) {
+      if (p.state !== 'dead') p.update(platforms);
+    }
+
+    // 怪物更新 (传入所有玩家，AI 会选最近的)
+    for (let m of this.monsters) {
+      if (m.hp > 0) m.update(alivePlayers.length > 0 ? alivePlayers : this.players, platforms);
+    }
+
+    // Boss 生成检测：小怪全灭 + 玩家靠近 Boss 区域
+    const regularAlive = this.monsters.filter(m => m.hp > 0).length;
+    if (!this.boss && !this.bossArenaActive && regularAlive === 0) {
+      const playerNearBoss = alivePlayers.some(p => Math.abs(p.x - currentLevel.bossX) < 300);
+      if (playerNearBoss) {
+        this.spawnBoss();
+      }
+    }
+
+    // Boss 更新
+    if (this.boss && this.boss.hp > 0) {
+      this.boss.update(alivePlayers.length > 0 ? alivePlayers : this.players, platforms);
+    }
+
+    // Boss 二阶段检测
+    if (this.boss && this.boss.hp > 0 && this.bossPhase === 1 && this.boss.hp <= this.boss.maxHP * 0.5) {
+      this.triggerBossPhase2();
+    }
+
+    // Boss 死亡检测
+    if (this.boss && this.boss.hp <= 0 && !this.portalActive) {
+      this.onBossDeath();
+    }
+
+    // 传送门交互
+    if (this.portalActive) {
+      for (let p of alivePlayers) {
+        if (Math.abs(p.x - this.portalX) < 30 && Math.abs(p.y + p.h - this.portalY) < 50) {
+          this.goToNextLevel();
+          break;
+        }
+      }
+    }
+
+    // 处理每个玩家的攻击和技能 — 对 Boss 也判定
+    for (let p of alivePlayers) {
+      // 攻击判定
+      if (p.attackTimer === 10) {
+        const box = p.getAttackBox();
+        const allTargets = [...this.monsters];
+        if (this.boss && this.boss.hp > 0) allTargets.push(this.boss);
+        for (let m of allTargets) {
+          if (m.hp <= 0) continue;
+          if (box.x < m.x + m.w && box.x + box.w > m.x && box.y < m.y + m.h && box.y + box.h > m.y) {
+            m.takeDamage(p.getTotalAtk() + Math.floor(Math.random() * 5), p.getCritBonus());
+            if (m.hp <= 0) this.onMonsterDeath(m, p);
+          }
+        }
+      }
+
+      // 剑气命中
+      for (let proj of p.projectiles) {
+        const allTargets = [...this.monsters];
+        if (this.boss && this.boss.hp > 0) allTargets.push(this.boss);
+        for (let m of allTargets) {
+          if (m.hp <= 0) continue;
+          if (proj.x < m.x + m.w && proj.x + proj.w > m.x && proj.y < m.y + m.h && proj.y + proj.h > m.y) {
+            m.takeDamage(p.getTotalSkillDmg() + Math.floor(Math.random() * 10), p.getCritBonus());
+            proj.life = 0;
+            spawnParticles(proj.x + proj.w / 2, proj.y + proj.h / 2, '#88ccff', 15);
+            if (m.hp <= 0) this.onMonsterDeath(m, p);
+          }
+        }
+      }
+
+      // 掉落拾取
+      for (let i = this.drops.length - 1; i >= 0; i--) {
+        const d = this.drops[i];
+        if (p.x + p.w > d.x && p.x < d.x + d.w && p.y + p.h > d.y && p.y < d.y + d.h) {
+          if (d.type === 'exp') p.addExp(d.value);
+          if (d.type === 'gold') p.gold += d.value;
+          this.drops.splice(i, 1);
+        }
+      }
+    }
+
+    // 怪物攻击所有存活玩家
+    const allAttackers = [...this.monsters];
+    if (this.boss && this.boss.hp > 0) allAttackers.push(this.boss);
+    for (let m of allAttackers) {
+      if (m.hp <= 0) continue;
+      for (let p of alivePlayers) {
+        // 接触伤害
+        if (m.attackCooldown <= 0 &&
+            p.x + p.w > m.x + 5 && p.x < m.x + m.w - 5 &&
+            p.y + p.h > m.y + 5 && p.y < m.y + m.h - 5) {
+          p.takeDamage(m.atk);
+          m.attackCooldown = 40;
+          if (m.boss) this.shakeAmount = Math.max(this.shakeAmount, 12);
+        }
+        // 子弹伤害
+        for (let b of m.bullets) {
+          if (b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y) {
+            p.takeDamage(b.dmg || m.atk);
+            b.x = -999; b.y = -999;
+          }
+        }
+      }
+      m.bullets = m.bullets.filter(b => b.y > -500 && b.y < WORLD_H + 500);
+      // 火焰光环怪物周期伤害
+      if (m.fireAura) {
+        for (let p of alivePlayers) {
+          const dx = (p.x + p.w / 2) - (m.x + m.w / 2);
+          const dy = (p.y + p.h / 2) - (m.y + m.h / 2);
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 40 && Math.random() < 0.02) {
+            p.takeDamage(Math.floor(m.atk * 0.4));
+          }
+        }
+        // 火焰粒子
+        if (Math.random() < 0.3) {
+          spawnParticles(m.x + Math.random() * m.w, m.y + Math.random() * m.h, '#ff6600', 1);
+        }
+      }
+    }
+
+    // 粒子
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.1; pt.life--;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // 镜头震动衰减
+    if (this.shakeAmount > 0) this.shakeAmount *= 0.85;
+    if (this.shakeAmount < 0.1) this.shakeAmount = 0;
+
+    // 镜头跟随所有存活玩家中点
+    if (alivePlayers.length > 0) {
+      let cx = 0, cy = 0;
+      for (let p of alivePlayers) { cx += p.x + p.w / 2; cy += p.y + p.h / 2; }
+      this.targetCamX = cx / alivePlayers.length - CANVAS_W / 2;
+      this.targetCamY = cy / alivePlayers.length - CANVAS_H / 2;
+    }
+    this.camX += (this.targetCamX - this.camX) * 0.08;
+    this.camY += (this.targetCamY - this.camY) * 0.08;
+    if (this.camX < 0) this.camX = 0;
+    if (this.camX + CANVAS_W > currentLevel.worldW) this.camX = currentLevel.worldW - CANVAS_W;
+    if (this.camY < -100) this.camY = -100;
+    if (this.camY + CANVAS_H > WORLD_H + 100) this.camY = WORLD_H + 100 - CANVAS_H;
+
+    // 死亡判定：全部死亡才 Game Over
+    const allDead = this.players.every(p => p.state === 'dead');
+    if (allDead && this.state === 'playing') {
+      this.state = 'dead';
+      this.showDeathScreen();
+    }
+
+    updateHUD();
+  }
+
+  onMonsterDeath(m, killer) {
+    if (m.boss) {
+      this.shakeAmount = 20;
+      spawnParticles(m.x + m.w / 2, m.y + m.h / 2, '#ff4444', 40);
+      spawnParticles(m.x + m.w / 2, m.y + m.h / 2, '#ffcc00', 30);
+    } else {
+      spawnParticles(m.x + m.w / 2, m.y + m.h / 2, m.color || '#fff', 20);
+    }
+    // 击杀归攻击者
+    if (killer) {
+      killer.kills++;
+      killer.addExp(m.exp);
+    }
+    this.drops.push({
+      x: m.x + m.w / 2 - 8, y: m.y + m.h / 2 - 4, w: 16, h: 16,
+      type: 'exp', value: m.exp
+    });
+    if (Math.random() < 0.6) {
+      this.drops.push({
+        x: m.x + m.w / 2 + 10, y: m.y + m.h / 2 - 4, w: 14, h: 14,
+        type: 'gold', value: m.gold
+      });
+    }
+  }
+
+  showDeathScreen() {
+    const p1 = this.players[0];
+    document.getElementById('death-p1').textContent =
+      `P1 - Lv.${p1.level} 击杀:${p1.kills} 金币:${p1.gold}`;
+    if (this.twoPlayerMode && this.players[1]) {
+      const p2 = this.players[1];
+      document.getElementById('death-p2').textContent =
+        ` | P2 - Lv.${p2.level} 击杀:${p2.kills} 金币:${p2.gold}`;
+    } else {
+      document.getElementById('death-p2').textContent = '';
+    }
+    document.getElementById('death-screen').style.display = 'flex';
+  }
+
+  spawnMinion(type, x, y) {
+    const m = new Monster(type, x, y, 0, currentLevel.worldW);
+    m.patrolMin = Math.max(0, x - 80);
+    m.patrolMax = Math.min(currentLevel.worldW, x + 80);
+    // 召唤物经验减半
+    m.exp = Math.floor(m.exp * 0.5);
+    m.gold = Math.floor(m.gold * 0.5);
+    this.monsters.push(m);
+    if (typeof spawnParticles === 'function') {
+      spawnParticles(x + m.w / 2, y + m.h / 2, '#ff00ff', 8);
+    }
+  }
+
+  spawnBoss() {
+    const bt = currentLevel.bossType;
+    this.boss = new Monster(bt, currentLevel.bossX - 30, GROUND_Y - 70);
+    this.boss.boss = true;
+    this.boss.bossName = this.boss.bossName || 'BOSS';
+    this.bossArenaActive = true;
+    this.bossPhase = 1;
+    this.shakeAmount = 15;
+    spawnParticles(this.boss.x + this.boss.w / 2, this.boss.y + this.boss.h / 2, '#ff4400', 50);
+    // Boss 出现提示
+    const el = document.createElement('div');
+    el.style.cssText = 'position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);color:#ff4444;font-size:32px;font-weight:bold;text-shadow:0 0 20px #f00;z-index:20;pointer-events:none;animation:dmgPop 2.5s ease-out forwards;';
+    el.textContent = '⚠ ' + (this.boss.bossName || 'BOSS') + ' 出现了！';
+    document.getElementById('game-container').appendChild(el);
+    setTimeout(() => el.remove(), 2500);
+  }
+
+  triggerBossPhase2() {
+    this.bossPhase = 2;
+    this.boss.maxHP = Math.floor(this.boss.maxHP * 0.5);
+    this.boss.hp = this.boss.maxHP;
+    this.boss.atk = Math.floor(this.boss.atk * 1.5);
+    this.boss.speed *= 1.4;
+    this.shakeAmount = 25;
+    spawnParticles(this.boss.x + this.boss.w / 2, this.boss.y + this.boss.h / 2, '#ff0000', 60);
+    spawnParticles(this.boss.x + this.boss.w / 2, this.boss.y + this.boss.h / 2, '#ff6600', 40);
+    // 二阶段提示
+    const el = document.createElement('div');
+    el.style.cssText = 'position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);color:#ff0000;font-size:28px;font-weight:bold;text-shadow:0 0 25px #ff0,0 0 50px #f00;z-index:20;pointer-events:none;animation:dmgPop 2s ease-out forwards;';
+    el.textContent = '⚡ ' + (this.boss.bossName || 'BOSS') + ' 进入二阶段！';
+    document.getElementById('game-container').appendChild(el);
+    setTimeout(() => el.remove(), 2000);
+  }
+
+  onBossDeath() {
+    this.shakeAmount = 30;
+    spawnParticles(this.boss.x + this.boss.w / 2, this.boss.y + this.boss.h / 2, '#ffcc00', 80);
+    spawnParticles(this.boss.x + this.boss.w / 2, this.boss.y + this.boss.h / 2, '#ff6600', 60);
+    spawnParticles(this.boss.x + this.boss.w / 2, this.boss.y + this.boss.h / 2, '#ffffff', 40);
+    // 掉落大量金币
+    for (let i = 0; i < 15; i++) {
+      this.drops.push({
+        x: this.boss.x + Math.random() * this.boss.w,
+        y: this.boss.y + Math.random() * this.boss.h,
+        w: 14, h: 14, type: 'gold', value: this.boss.gold
+      });
+    }
+    // 激活传送门
+    this.portalActive = true;
+    this.portalX = currentLevel.bossX;
+    this.portalY = GROUND_Y;
+    this.bossArenaActive = false;
+    // 关卡完成提示
+    const el = document.createElement('div');
+    el.style.cssText = 'position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);color:#ffcc00;font-size:30px;font-weight:bold;text-shadow:0 0 25px #ff0;z-index:20;pointer-events:none;animation:dmgPop 3s ease-out forwards;';
+    el.textContent = '🏆 ' + currentLevel.name + ' 通关！进入传送门 →';
+    document.getElementById('game-container').appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  goToNextLevel() {
+    if (this.currentLevelIndex < LEVEL_CONFIG.length - 1) {
+      // 下一关
+      this.currentLevelIndex++;
+      // 保留玩家状态
+      const savedPlayers = this.players.map(p => ({
+        level: p.level, maxHP: p.maxHP, hp: p.hp, maxMP: p.maxMP, mp: p.mp,
+        atk: p.atk, exp: p.exp, expToLevel: p.expToLevel, kills: p.kills, gold: p.gold,
+        skillDmg: p.skillDmg, skillCost: p.skillCost, weapon: p.weapon
+      }));
+      this.loadLevel(this.currentLevelIndex);
+      for (let i = 0; i < this.players.length; i++) {
+        const sp = savedPlayers[i];
+        Object.assign(this.players[i], sp);
+      }
+      // 关卡切换提示
+      const el = document.createElement('div');
+      el.style.cssText = 'position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);color:#ffcc00;font-size:34px;font-weight:bold;text-shadow:0 0 30px #ff0;z-index:20;pointer-events:none;animation:dmgPop 2.5s ease-out forwards;';
+      el.textContent = '🏰 进入 ' + currentLevel.name;
+      document.getElementById('game-container').appendChild(el);
+      setTimeout(() => el.remove(), 2500);
+    } else {
+      // 通关全部关卡
+      this.state = 'victory';
+      const el = document.createElement('div');
+      el.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);z-index:20;color:white;';
+      el.innerHTML = '<h2 style="font-size:48px;color:#ffcc00;text-shadow:0 0 30px #ff0;">🎉 恭喜通关！</h2><p style="font-size:20px;color:#ccc;margin:10px 0;">你击败了恶魔领主，拯救了冒险岛！</p><p style="font-size:16px;color:#aaa;">P1 击杀:' + this.players[0].kills + ' 金币:' + this.players[0].gold + ' Lv.' + this.players[0].level + '</p>' + (this.twoPlayerMode && this.players[1] ? '<p style="font-size:16px;color:#aaa;">P2 击杀:' + this.players[1].kills + ' 金币:' + this.players[1].gold + ' Lv.' + this.players[1].level + '</p>' : '') + '<button onclick="backToMenu()" style="margin-top:20px;padding:14px 40px;font-size:18px;border:2px solid #ffcc00;background:rgba(0,0,0,0.7);color:#ffcc00;cursor:pointer;border-radius:6px;">返回主菜单</button>';
+      document.getElementById('game-container').appendChild(el);
+    }
+  }
+
+  draw() {
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+    let shakeX = 0, shakeY = 0;
+    if (this.shakeAmount > 0) {
+      shakeX = (Math.random() - 0.5) * this.shakeAmount * 2;
+      shakeY = (Math.random() - 0.5) * this.shakeAmount * 2;
+    }
+
+    const origCamX = this.camX, origCamY = this.camY;
+    this.camX += shakeX;
+    this.camY += shakeY;
+
+    this.drawBackground();
+    this.drawPlatforms();
+    this.drawDrops();
+    for (let m of this.monsters) { if (m.hp > 0) m.draw(ctx, this.camX, this.camY); }
+    if (this.boss && this.boss.hp > 0) this.boss.draw(ctx, this.camX, this.camY);
+    this.drawPortal();
+    for (let p of this.players) { if (p.state !== 'dead') p.draw(ctx, this.camX, this.camY); }
+    this.drawParticles();
+
+    this.camX = origCamX;
+    this.camY = origCamY;
+
+    const vignetteGrad = ctx.createRadialGradient(CANVAS_W / 2, CANVAS_H / 2, CANVAS_W * 0.4, CANVAS_W / 2, CANVAS_H / 2, CANVAS_W * 0.75);
+    vignetteGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    vignetteGrad.addColorStop(1, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = vignetteGrad;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  }
+
+  drawBackground() {
+    const cl = currentLevel;
+    // 渐变天空
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+    skyGrad.addColorStop(0, cl.skyTop);
+    skyGrad.addColorStop(0.3, cl.skyMid);
+    skyGrad.addColorStop(0.6, cl.skyLow);
+    skyGrad.addColorStop(0.85, cl.skyHorizon);
+    skyGrad.addColorStop(1, cl.skyBottom);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // 太阳
+    const sunX = 680 - this.camX * 0.015;
+    const sunY = 100;
+    for (let r = 100; r >= 10; r -= 15) {
+      const glow = ctx.createRadialGradient(sunX, sunY, r * 0.2, sunX, sunY, r);
+      const alpha = 0.08 + (r / 100) * 0.12;
+      glow.addColorStop(0, `rgba(255,255,240,${alpha * 2})`);
+      glow.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(sunX, sunY, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = cl.sunColor;
+    ctx.beginPath(); ctx.arc(sunX, sunY, 28, 0, Math.PI * 2); ctx.fill();
+
+    // 云朵 (在远山之前)
+    ctx.globalAlpha = 0.55;
+    for (let i = 0; i < 10; i++) {
+      const cx = ((i * 280 + 80) - this.camX * 0.04 + CANVAS_W) % (CANVAS_W + 300) - 150;
+      const cy = 50 + (i * 37) % 100 + Math.sin(i * 2.7) * 20;
+      const s = 0.6 + (i % 3) * 0.3;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 20 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 18 * s, cy - 6 * s, 16 * s, 0, Math.PI * 2);
+      ctx.arc(cx - 14 * s, cy - 2 * s, 13 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 8 * s, cy - 12 * s, 12 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 山脉层 (使用关卡数据)
+    if (cl.mtnLayers) {
+      for (let ml of cl.mtnLayers) {
+        this.drawMountainLayer(ml.colors, ml.speed, ml.baseY, ml.height, ml.alpha);
+      }
+    }
+    // 前景树层
+    if (cl.hasTrees) this.drawTreeLayer(0.55, 460);
+  }
+
+  drawMountainLayer(colors, speed, baseY, height, alpha) {
+    ctx.globalAlpha = alpha;
+    const offset = -(this.camX * speed) % (CANVAS_W + 400);
+    const segments = 18;
+
+    // 主山脉
+    ctx.beginPath();
+    ctx.moveTo(-10, CANVAS_H);
+    for (let i = -1; i <= segments; i++) {
+      const wx = i * (CANVAS_W / segments) - offset;
+      const x = i * (CANVAS_W / segments);
+      const noise = Math.sin(wx * 0.003) * height * 0.7 + Math.sin(wx * 0.007 + 1) * height * 0.3 + Math.sin(wx * 0.015) * height * 0.2;
+      const y = baseY - noise;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(CANVAS_W + 10, CANVAS_H);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, baseY - height, 0, CANVAS_H);
+    grad.addColorStop(0, colors[0]);
+    grad.addColorStop(0.5, colors[1]);
+    grad.addColorStop(1, colors[2]);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // 雪顶 (只给远山)
+    if (alpha < 0.7) {
+      ctx.beginPath();
+      for (let i = -1; i <= segments; i++) {
+        const wx = i * (CANVAS_W / segments) - offset;
+        const x = i * (CANVAS_W / segments);
+        const noise = Math.sin(wx * 0.003) * height * 0.7 + Math.sin(wx * 0.007 + 1) * height * 0.3;
+        const y = baseY - noise;
+        const snowY = y + height * 0.25;
+        ctx.lineTo(x, y);
+        ctx.lineTo(x, snowY);
+      }
+      ctx.fillStyle = 'rgba(240,245,250,0.5)';
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  drawTreeLayer(speed, baseY) {
+    const offset = -(this.camX * speed) % 120;
+    // 地面
+    ctx.fillStyle = '#3a5a28';
+    ctx.beginPath();
+    ctx.moveTo(0, CANVAS_H);
+    for (let x = -10; x <= CANVAS_W + 10; x += 40) {
+      const h = Math.sin((x - offset) * 0.01) * 25 + baseY;
+      ctx.lineTo(x, h);
+    }
+    ctx.lineTo(CANVAS_W, CANVAS_H);
+    ctx.fill();
+
+    // 树木剪影
+    for (let i = 0; i < 30; i++) {
+      const tx = ((i * 130 + 40) - offset + CANVAS_W) % (CANVAS_W + 100) - 50;
+      const th = 25 + (Math.sin(i * 3.7) * 0.5 + 0.5) * 35;
+      const tw = 8 + th * 0.25;
+      // 树干
+      ctx.fillStyle = '#3a3020';
+      ctx.fillRect(tx - tw * 0.3, baseY - th * 0.7, tw * 0.6, th * 0.8);
+      // 树冠
+      ctx.fillStyle = '#2a4a1a';
+      ctx.beginPath();
+      ctx.moveTo(tx - tw, baseY - th * 0.4);
+      ctx.lineTo(tx + tw, baseY - th * 0.4);
+      ctx.lineTo(tx + tw * 0.7, baseY - th * 0.85);
+      ctx.lineTo(tx + tw * 0.4, baseY - th * 0.95);
+      ctx.lineTo(tx + tw * 0.1, baseY - th * 1.05);
+      ctx.lineTo(tx - tw * 0.3, baseY - th * 0.85);
+      ctx.lineTo(tx - tw * 0.6, baseY - th * 0.7);
+      ctx.closePath();
+      ctx.fill();
+      // 树冠亮面
+      ctx.fillStyle = '#3a6a28';
+      ctx.beginPath();
+      ctx.arc(tx + tw * 0.15, baseY - th * 0.65, tw * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawPlatforms() {
+    for (let p of platforms) {
+      const x = p.x - this.camX, y = p.y - this.camY;
+      if (x < -200 || x > CANVAS_W + 200) continue;
+
+      const isGround = p.y >= GROUND_Y;
+
+      if (isGround) {
+        // 地面 - 多层泥土
+        const dirtGrad = ctx.createLinearGradient(0, y, 0, y + p.h);
+        dirtGrad.addColorStop(0, '#7a5a2a');
+        dirtGrad.addColorStop(0.3, '#6b4a1a');
+        dirtGrad.addColorStop(0.7, '#5a3a10');
+        dirtGrad.addColorStop(1, '#4a2a08');
+        ctx.fillStyle = dirtGrad;
+        ctx.fillRect(x, y, p.w, p.h);
+
+        // 泥土纹理 (确定性伪随机，避免闪烁)
+        ctx.fillStyle = 'rgba(0,0,0,0.08)';
+        let seed = 0;
+        for (let ox = 0; ox < p.w; ox += 35) {
+          for (let oy = 15; oy < p.h; oy += 18) {
+            seed = (ox * 31 + oy * 17 + 12345) % 1000;
+            const rx = x + ox + Math.sin(oy * 0.5 + ox * 0.1) * 8;
+            ctx.fillRect(rx, y + oy, 6 + (seed % 4), 2);
+          }
+        }
+
+        // 草地表面
+        const grassGrad = ctx.createLinearGradient(0, y - 6, 0, y + 10);
+        grassGrad.addColorStop(0, '#5aaa30');
+        grassGrad.addColorStop(0.4, '#4a9020');
+        grassGrad.addColorStop(1, '#3a7018');
+        ctx.fillStyle = grassGrad;
+        ctx.fillRect(x, y - 6, p.w, 14);
+
+        // 草叶
+        ctx.strokeStyle = '#5ac030';
+        ctx.lineWidth = 1.5;
+        for (let ox = 0; ox < p.w; ox += 12) {
+          const sway = Math.sin((this.camX + ox) * 0.03 + Date.now() * 0.002) * 3;
+          ctx.beginPath();
+          ctx.moveTo(x + ox + 3, y - 5);
+          ctx.quadraticCurveTo(x + ox + 6 + sway, y - 16, x + ox + 5 + sway * 1.5, y - 18);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x + ox + 8, y - 5);
+          ctx.quadraticCurveTo(x + ox + 10 - sway, y - 13, x + ox + 7 - sway, y - 15);
+          ctx.stroke();
+        }
+      } else {
+        // 浮空平台 - 石质/木质
+        const stoneGrad = ctx.createLinearGradient(0, y, 0, y + p.h);
+        stoneGrad.addColorStop(0, '#b0a090');
+        stoneGrad.addColorStop(0.5, '#9a8a7a');
+        stoneGrad.addColorStop(1, '#7a6a5a');
+        ctx.fillStyle = stoneGrad;
+        ctx.fillRect(x, y, p.w, p.h);
+
+        // 石砖纹理
+        ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+        ctx.lineWidth = 1;
+        for (let ox = 0; ox < p.w; ox += 40) {
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y);
+          ctx.lineTo(x + ox, y + p.h);
+          ctx.stroke();
+        }
+        for (let oy = 0; oy < p.h; oy += 7) {
+          ctx.beginPath();
+          ctx.moveTo(x, y + oy);
+          ctx.lineTo(x + p.w, y + oy);
+          ctx.stroke();
+        }
+
+        // 顶部草皮
+        ctx.fillStyle = '#5aaa30';
+        ctx.fillRect(x, y - 4, p.w, 6);
+        ctx.fillStyle = '#4a9020';
+        ctx.fillRect(x, y - 4, p.w, 2);
+
+        // 底部阴影
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(x, y + p.h, p.w, 3);
+      }
+    }
+  }
+
+  drawDrops() {
+    const t = Date.now() * 0.003;
+    for (let d of this.drops) {
+      const sx = d.x - this.camX, sy = d.y - this.camY;
+      if (d.type === 'exp') {
+        // 经验球 - 发光旋转
+        const pulse = 1 + Math.sin(t * 3 + d.x) * 0.2;
+        const glowGrad = ctx.createRadialGradient(sx + 8, sy + 8, 2, sx + 8, sy + 8, 10 * pulse);
+        glowGrad.addColorStop(0, 'rgba(255,220,50,0.9)');
+        glowGrad.addColorStop(0.5, 'rgba(255,180,20,0.6)');
+        glowGrad.addColorStop(1, 'rgba(255,150,0,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(sx + 8, sy + 8, 10 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        // 核心
+        ctx.fillStyle = '#ffe066';
+        ctx.shadowColor = '#ffaa00';
+        ctx.shadowBlur = 4;
+        ctx.beginPath();
+        ctx.arc(sx + 8, sy + 8, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(sx + 6, sy + 6, 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (d.type === 'gold') {
+        // 金币 - 发光旋转
+        const pulse = 1 + Math.sin(t * 4 + d.x) * 0.15;
+        const glowGrad = ctx.createRadialGradient(sx + 7, sy + 7, 1, sx + 7, sy + 7, 9 * pulse);
+        glowGrad.addColorStop(0, 'rgba(255,220,50,0.9)');
+        glowGrad.addColorStop(0.5, 'rgba(255,180,20,0.5)');
+        glowGrad.addColorStop(1, 'rgba(255,150,0,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(sx + 7, sy + 7, 9 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        // 金币主体
+        ctx.fillStyle = '#ffd700';
+        ctx.shadowColor = '#cc8800';
+        ctx.shadowBlur = 3;
+        ctx.beginPath();
+        ctx.arc(sx + 7, sy + 7, 6, 0, Math.PI * 2);
+        ctx.fill();
+        // 内圈
+        ctx.fillStyle = '#ffec80';
+        ctx.beginPath();
+        ctx.arc(sx + 7, sy + 7, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        // $ 符号
+        ctx.fillStyle = '#aa7700';
+        ctx.font = 'bold 8px "Microsoft YaHei", sans-serif';
+        ctx.fillText('$', sx + 4, sy + 5);
+      }
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  drawParticles() {
+    for (let pt of particles) {
+      const sx = pt.x - this.camX, sy = pt.y - this.camY;
+      const alpha = pt.life / pt.maxLife;
+      ctx.globalAlpha = alpha;
+      // 外发光
+      const glowGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, pt.size);
+      glowGrad.addColorStop(0, pt.color);
+      glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath();
+      ctx.arc(sx, sy, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      // 核心亮点
+      if (alpha > 0.3) {
+        ctx.fillStyle = 'rgba(255,255,255,' + (alpha * 0.7) + ')';
+        ctx.beginPath();
+        ctx.arc(sx, sy, pt.size * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  drawPortal() {
+    if (!this.portalActive) return;
+    const t = Date.now() * 0.003;
+    const px = this.portalX - this.camX, py = this.portalY - this.camY;
+    // 旋转光环
+    ctx.save();
+    ctx.translate(px, py - 30);
+    for (let i = 0; i < 3; i++) {
+      const angle = t * 2 + i * Math.PI * 2 / 3;
+      const r = 28 + Math.sin(t * 3 + i) * 6;
+      ctx.fillStyle = `rgba(100,200,255,${0.25 + Math.sin(t * 2 + i) * 0.1})`;
+      ctx.beginPath();
+      ctx.arc(Math.cos(angle) * r, Math.sin(angle) * r * 0.5 - 10, 12 + i * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 主体
+    const portalGrad = ctx.createRadialGradient(0, -10, 4, 0, -10, 32);
+    portalGrad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    portalGrad.addColorStop(0.3, 'rgba(100,200,255,0.7)');
+    portalGrad.addColorStop(0.7, 'rgba(40,100,200,0.4)');
+    portalGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = portalGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 30, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 内圈
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 16, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 箭头指示
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    const bob = Math.sin(t * 3) * 4;
+    ctx.fillText('▼', 0, -50 + bob);
+    ctx.textAlign = 'start';
+    ctx.restore();
+    // 下方光柱
+    const beamGrad = ctx.createLinearGradient(0, py - 20, 0, py);
+    beamGrad.addColorStop(0, 'rgba(100,200,255,0.3)');
+    beamGrad.addColorStop(1, 'rgba(100,200,255,0)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(px - 10, py - 20, 20, 20);
+  }
+}
+
+// ==================== 全局实例 ====================
+const game = new Game();
+
+function updateHUD() {
+  const players = game.players;
+  if (!players || players.length === 0) return;
+
+  function setP(i) {
+    const p = players[i];
+    if (!p) return;
+    const suffix = i === 0 ? '' : '2';
+    document.getElementById('hud-level' + suffix).textContent = 'Lv.' + p.level;
+    document.getElementById('hp-fill' + suffix).style.width = (p.hp / p.maxHP * 100) + '%';
+    document.getElementById('hp-text' + suffix).textContent = Math.ceil(p.hp) + '/' + p.maxHP;
+    document.getElementById('mp-fill' + suffix).style.width = (p.mp / p.maxMP * 100) + '%';
+    document.getElementById('mp-text' + suffix).textContent = Math.ceil(p.mp) + '/' + p.maxMP;
+    document.getElementById('exp-fill' + suffix).style.width = (p.exp / p.expToLevel * 100) + '%';
+    document.getElementById('exp-text' + suffix).textContent = p.exp + '/' + p.expToLevel;
+    document.getElementById('kills' + suffix).textContent = p.kills;
+    document.getElementById('gold' + suffix).textContent = p.gold;
+  }
+  setP(0);
+  if (game.twoPlayerMode) setP(1);
+
+  // 死亡时灰化对应 HUD
+  if (players[0] && players[0].state === 'dead') {
+    document.getElementById('hud').style.opacity = '0.4';
+  }
+  if (game.twoPlayerMode && players[1] && players[1].state === 'dead') {
+    document.getElementById('hud-p2').style.opacity = '0.4';
+  }
+}
+
+// ==================== 开始/重启 ====================
+function startGame(mode) {
+  mode = mode || 1;
+  document.getElementById('menu-screen').style.display = 'none';
+  document.getElementById('death-screen').style.display = 'none';
+  document.getElementById('keys-2p').style.display = mode === 2 ? 'block' : 'none';
+  document.getElementById('shop-screen').style.display = 'none';
+  document.getElementById('hud').style.opacity = '1';
+  document.getElementById('hud-p2').style.opacity = '1';
+  game.init(mode);
+  game.state = 'playing';
+  updateHUD();
+}
+
+function restartGame() {
+  const mode = game.twoPlayerMode ? 2 : 1;
+  document.getElementById('death-screen').style.display = 'none';
+  document.getElementById('shop-screen').style.display = 'none';
+  document.getElementById('hud').style.opacity = '1';
+  document.getElementById('hud-p2').style.opacity = '1';
+  game.init(mode);
+  game.state = 'playing';
+  updateHUD();
+}
+
+function backToMenu() {
+  document.getElementById('death-screen').style.display = 'none';
+  document.getElementById('hud-p2').style.display = 'none';
+  document.getElementById('menu-screen').style.display = 'flex';
+  document.getElementById('keys-2p').style.display = 'none';
+  // 清理动态元素 (胜利画面等)
+  const container = document.getElementById('game-container');
+  const toRemove = [];
+  for (let c of container.children) {
+    if (c.style && c.style.zIndex === '20' && !c.id) toRemove.push(c);
+  }
+  toRemove.forEach(c => c.remove());
+  game.players = [new Player(1)];
+  game.monsters = [];
+  game.drops = [];
+  game.boss = null;
+  game.bossPhase = 1;
+  game.bossArenaActive = false;
+  game.portalActive = false;
+  game.state = 'menu';
+  game.camX = 200 - CANVAS_W / 2;
+  game.camY = GROUND_Y - CANVAS_H / 2;
+  document.getElementById('hud').style.opacity = '1';
+}
+
+// ==================== 商城 ====================
+function toggleShop(playerIdx = 0) {
+  if (game.state !== 'playing') return;
+  if (!game.players[playerIdx] || game.players[playerIdx].state === 'dead') return;
+  const shopEl = document.getElementById('shop-screen');
+  if (shopEl.style.display === 'flex') {
+    shopEl.style.display = 'none';
+  } else {
+    renderShop(playerIdx);
+    shopEl.style.display = 'flex';
+  }
+}
+
+function renderShop(playerIdx = 0) {
+  const player = game.players[playerIdx];
+  if (!player) return;
+  document.getElementById('shop-gold-display').textContent = player.gold;
+  const itemsEl = document.getElementById('shop-items');
+  itemsEl.innerHTML = '';
+  for (let w of WEAPONS) {
+    const owned = player.weapon === w.id;
+    const canBuy = player.gold >= w.price && !owned;
+    const div = document.createElement('div');
+    div.className = 'shop-item' + (owned ? ' owned' : '');
+    div.style.position = 'relative';
+    div.innerHTML = '<div class="item-icon">' + w.icon + '</div>' +
+      '<div class="item-name">' + w.name + '</div>' +
+      '<div class="item-desc">' + w.desc + '</div>' +
+      '<div class="item-stat">⚔ 攻击力 +' + w.atk + ' | 技能 +' + w.skillDmg + '</div>' +
+      '<div class="item-price">' + (owned ? '已装备' : '💰 ' + w.price + ' 金币') + '</div>' +
+      '<button ' + ((owned || !canBuy) ? 'disabled' : '') + ' onclick="buyWeapon(' + playerIdx + ',\'' + w.id + '\')">' +
+      (owned ? '装备中' : '购买') + '</button>';
+    itemsEl.appendChild(div);
+  }
+}
+
+function buyWeapon(playerIdx, weaponId) {
+  const player = game.players[playerIdx];
+  if (!player) return;
+  const weapon = getWeapon(weaponId);
+  if (!weapon || player.gold < weapon.price) return;
+  if (player.weapon === weaponId) return;
+  player.gold -= weapon.price;
+  player.weapon = weaponId;
+  spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ffd700', 20);
+  renderShop(playerIdx);
+  updateHUD();
+}
+
+// 监听商城快捷键
+window.addEventListener('keydown', function(e) {
+  if (game.state !== 'playing') return;
+  if (e.key === 'b' || e.key === 'B') { toggleShop(0); }
+  if (e.key === 'n' || e.key === 'N') { if (game.twoPlayerMode) toggleShop(1); }
+});
+
+// ==================== 主循环 ====================
+function gameLoop() {
+  if (game.state === 'playing') game.update();
+  game.draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// 初始绘制菜单背景
+game.players = [new Player(1)];
+game.state = 'menu';
+game.camX = 200 - CANVAS_W / 2;
+game.camY = GROUND_Y - CANVAS_H / 2;
+game.draw();
+gameLoop();
+</script>
+</body>
+</html>
